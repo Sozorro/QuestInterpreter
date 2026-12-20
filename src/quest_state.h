@@ -1,0 +1,78 @@
+
+#ifndef QUEST_STATE_H
+#define QUEST_STATE_H
+
+#include "game.h"
+#include "quest_reward.h"
+
+typedef enum {
+    QUEST_AVAILABLE,
+    QUEST_ACTIVE,
+    QUEST_INTERRUPTED,
+    QUEST_CANCELLED,
+    QUEST_COMPLETED
+} quest_status;
+
+typedef enum {
+    QUEST_NEED_LEVEL,
+    QUEST_NEED_HEALTH,
+    QUEST_NEED_ATTACK,
+    QUEST_NEED_DEFENSE,
+    QUEST_NEED_ITEM
+} quest_need_kind;
+
+typedef enum {
+    QUEST_COMPARE_GREATER_EQUAL,
+    QUEST_COMPARE_GREATER,
+    QUEST_COMPARE_EQUAL,
+    QUEST_COMPARE_NOT_EQUAL,
+    QUEST_COMPARE_LESS_EQUAL,
+    QUEST_COMPARE_LESS
+} quest_compare_kind;
+
+typedef struct quest_requirement {
+    quest_need_kind kind;
+    quest_compare_kind compare;
+    char *item;
+    int number;
+    int line;
+    struct quest_requirement *next;
+} quest_requirement;
+
+typedef struct quest_progress {
+    char *name;
+    int progress;
+    int target;
+    int repeatable;
+    quest_status status;
+    quest_reward reward;
+    quest_requirement *requirements;
+    quest_requirement *requirements_tail;
+    struct quest_progress *next;
+} quest_progress;
+
+typedef struct {
+    quest_progress *quests;
+} quest_list;
+
+void quest_list_init(quest_list *list);
+void quest_list_free(quest_list *list);
+int quest_add(quest_list *list, const char *name, int target);
+int quest_set_repeatable(quest_progress *quest, int repeatable);
+quest_progress *quest_find(quest_list *list, const char *name);
+int quest_add_requirement(quest_progress *quest, quest_need_kind kind,
+                          quest_compare_kind compare, const char *item,
+                          int number, int line);
+int quest_check_requirements(const quest_progress *quest, const game_state *game);
+int quest_start_checked(quest_list *list, const char *name, const game_state *game);
+int quest_start(quest_list *list, const char *name);
+int quest_interrupt(quest_list *list, const char *name);
+int quest_cancel(quest_list *list, const char *name);
+int quest_resume(quest_list *list, const char *name);
+int quest_resume_checked(quest_list *list, const char *name, const game_state *game);
+int quest_switch(quest_list *list, const char *name);
+int quest_switch_checked(quest_list *list, const char *name, const game_state *game);
+int quest_advance(quest_list *list, const char *name, int amount);
+int quest_complete(quest_list *list, const char *name);
+
+#endif

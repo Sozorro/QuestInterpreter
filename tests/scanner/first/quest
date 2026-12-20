@@ -1,0 +1,5 @@
+start:
+say "Привет"
+$coins = 10
+// комментарий
+check ($coins >= 5) && ready

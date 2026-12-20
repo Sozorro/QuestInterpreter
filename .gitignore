@@ -1,0 +1,27 @@
+
+build/
+compile_quest
+
+# Сохранения игры
+save.dat
+*.save
+
+tests/.actual
+tests/.*_test
+tests/.*_log
+tests/.eof_test
+tests/.parser_test
+tests/.errors_test
+tests/.script_test
+tests/.vm_test
+tests/.quest_state_test
+tests/.quest_menu_test
+tests/.game_actions_test
+tests/.quest_loader_test
+tests/.save_test
+tests/.save_errors_test
+tests/.quest_reward_test
+tests/.quest_reward_flow_test
+
+.DS_Store
+Thumbs.db
