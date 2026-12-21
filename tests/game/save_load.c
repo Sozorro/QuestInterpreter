@@ -53,8 +53,8 @@ int main(void) {
     key->reward.items_tail = reward_item;
 
     assert(quest_start(&quests, "Крысы"));
+    assert(quest_start(&quests, "Ключ"));
     assert(quest_advance(&quests, "Крысы", 7));
-    assert(quest_cancel(&quests, "Крысы"));
 
     assert(game_save("tests/game/.save_test", &game, &quests));
     assert(game_load("tests/game/.save_test", &loaded_game, &loaded_quests));
@@ -76,7 +76,8 @@ int main(void) {
     assert(key != NULL);
     assert(rats->progress == 7);
     assert(rats->target == 20);
-    assert(rats->status == QUEST_CANCELLED);
+    assert(rats->status == QUEST_ACTIVE);
+    assert(key->status == QUEST_ACTIVE);
     assert(rats->reward.experience == 150);
     assert(key->reward.experience == 25);
     assert(key->reward.items != NULL);

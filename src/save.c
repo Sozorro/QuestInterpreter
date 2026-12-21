@@ -162,8 +162,6 @@ static int write_requirements(FILE *file, const quest_progress *quest) {
 }
 
 static int write_quests(FILE *file, const quest_list *quests) {
-    int active_count = 0;
-
     for (const quest_progress *quest = quests->quests;
          quest != NULL; quest = quest->next) {
         if (quest->name == NULL || quest->progress < 0 ||
@@ -172,10 +170,6 @@ static int write_quests(FILE *file, const quest_list *quests) {
             (quest->repeatable != 0 && quest->repeatable != 1) ||
             quest->reward.experience < 0) {
             return 0;
-        }
-
-        if (quest->status == QUEST_ACTIVE) {
-            active_count++;
         }
 
         if (quest->status == QUEST_COMPLETED &&
@@ -207,8 +201,7 @@ static int write_quests(FILE *file, const quest_list *quests) {
             return 0;
         }
     }
-
-    return active_count <= 1;
+    return 1;
 }
 
 int game_save(const char *filename, const game_state *game, const quest_list *quests) {
@@ -506,7 +499,6 @@ int game_load(const char *filename, game_state *game, quest_list *quests) {
         success = read_player(file, &loaded_game);
     }
 
-    int active_count = 0;
     int ended = 0;
 
     while (success && read_line(file, line, sizeof(line))) {
@@ -520,20 +512,6 @@ int game_load(const char *filename, game_state *game, quest_list *quests) {
         } else if (strncmp(line, "QUEST ", 6) == 0) {
             success = read_quest(file, &loaded_quests, line);
 
-            if (success) {
-                active_count = 0;
-
-                for (quest_progress *quest = loaded_quests.quests;
-                     quest != NULL; quest = quest->next) {
-                    if (quest->status == QUEST_ACTIVE) {
-                        active_count++;
-                    }
-                }
-
-                if (active_count > 1) {
-                    success = 0;
-                }
-            }
         } else {
             success = 0;
         }

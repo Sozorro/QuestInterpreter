@@ -161,37 +161,77 @@ int quest_reward_parse(quest_reward *reward, const ast_section *section, int *er
     return valid;
 }
 
-int quest_reward_apply(const quest_reward *reward, game_state *game) {
-    if (reward == NULL || game == NULL || reward->experience < 0 ||
-        game->level < 1 || game->level > 5 ||
-        game->experience < 0 || game->experience > INT_MAX - reward->experience) {
+static int clone_inventory(game_state *copy, const game_state *original) {
+    if (copy == NULL || original == NULL) {
         return 0;
     }
 
-    for (const quest_reward_item *item = reward->items; item != NULL; item = item->next) {
-        if (item->name == NULL || item->name[0] == '\0' || item->count < 1) {
-            return 0;
-        }
+    *copy = *original;
+    copy->items = NULL;
 
-        int current = game_get_item(game, item->name);
-
-        if (current > INT_MAX - item->count) {
-            return 0;
-        }
-    }
-
-    for (const quest_reward_item *item = reward->items; item != NULL; item = item->next) {
-        if (!game_add_item(game, item->name, item->count, 0, 0)) {
+    for (const game_item *item = original->items;
+         item != NULL; item = item->next) {
+        if (item->name == NULL || item->count < 1 ||
+            !game_add_item(copy, item->name, item->count,
+                           item->damage, item->durability)) {
+            game_free(copy);
             return 0;
         }
     }
 
-    game->experience += reward->experience;
+    return 1;
+}
 
-    while (game->level < 5 && game->experience >= game->level * 100) {
-        game->experience -= game->level * 100;
-        game->level++;
+int quest_reward_apply(const quest_reward *reward, game_state *game) {
+    if (reward == NULL || game == NULL || reward->experience < 0 ||
+        game->level < 1 || game->level > 5 ||
+        game->experience < 0 ||
+        game->experience > INT_MAX - reward->experience) {
+        return 0;
     }
+
+    game_state copy;
+
+    if (!clone_inventory(&copy, game)) {
+        return 0;
+    }
+
+    for (const quest_reward_item *item = reward->items;
+         item != NULL; item = item->next) {
+        if (item->name == NULL || item->name[0] == '\0' ||
+            item->count < 1) {
+            game_free(&copy);
+            return 0;
+        }
+
+        const game_item *existing = game_find_item(&copy, item->name);
+
+        int damage = existing != NULL ? existing->damage : 0;
+        int durability = existing != NULL ? existing->durability : 0;
+
+        if (!game_add_item(&copy, item->name, item->count,
+                           damage, durability)) {
+            game_free(&copy);
+            return 0;
+        }
+    }
+
+    copy.experience += reward->experience;
+
+    while (copy.level < 5 &&
+           copy.experience >= copy.level * 100) {
+        copy.experience -= copy.level * 100;
+        copy.level++;
+    }
+
+    game_item *old_items = game->items;
+
+    game->items = copy.items;
+    game->experience = copy.experience;
+    game->level = copy.level;
+
+    copy.items = old_items;
+    game_free(&copy);
 
     return 1;
 }
