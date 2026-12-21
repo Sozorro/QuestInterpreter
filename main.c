@@ -393,7 +393,7 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
 
         /* Поиск доступен только после принятия квеста. */
         if (key_active) {
-            printf("2. Искать старый ключ\n");
+            printf("2. Искать ключ\n");
         }
 
         if (guess_active) {
@@ -424,7 +424,7 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
 
             case 2:
                 if (!key_active) {
-                    printf("Сначала прими квест «Старый ключ».\n");
+                    printf("Сначала прими квест «Ключ».\n");
                     break;
                 }
 
