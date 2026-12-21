@@ -106,7 +106,7 @@ int main(void) {
     state.game.attack = 5;
     state.game.defense = 2;
 
-    assert(game_add_item(&state.game, "Старый ключ", 2, 0, 0));
+    assert(game_add_item(&state.game, "Ключ", 2, 0, 0));
 
     FILE *output = tmpfile();
     assert(output != NULL);

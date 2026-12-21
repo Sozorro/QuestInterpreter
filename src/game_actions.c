@@ -106,18 +106,25 @@ static int damage_player(game_state *game, int enemy_attack) {
 
 int game_fight(game_actions *actions, const char *quest_name, const char *enemy_name,
                int target, int enemy_attack) {
-    quest_progress *quest = get_active_quest(actions, quest_name);
-
-    if (quest == NULL || enemy_name == NULL || target < 1 ||
-        enemy_attack < 0 || actions->game == NULL ||
-        actions->game->health <= 0 ||
-        actions->game->attack < 0) {
+    if (actions == NULL || actions->game == NULL ||
+        enemy_name == NULL || target < 1 || enemy_attack < 0 ||
+        actions->game->health <= 0 || actions->game->attack < 0) {
         return 0;
+    }
+
+    quest_progress *quest = NULL;
+
+    if (actions->quests != NULL && quest_name != NULL) {
+        quest = quest_find(actions->quests, quest_name);
+
+        if (quest != NULL && quest->status != QUEST_ACTIVE) {
+            quest = NULL;
+        }
     }
 
     int remaining = target;
 
-    while (remaining > 0 && quest->progress < quest->target) {
+    while (remaining > 0) {
         int choice = 0;
         char prompt[256];
 
@@ -135,12 +142,16 @@ int game_fight(game_actions *actions, const char *quest_name, const char *enemy_
         }
 
         if (actions->game->attack > enemy_attack) {
-            if (!quest_advance(actions->quests, quest_name, 1)) {
-                return 0;
-            }
+            if (quest != NULL && quest->progress < quest->target) {
+                if (!quest_advance(actions->quests, quest_name, 1)) {
+                    return 0;
+                }
 
-            printf("Победа! Прогресс: %d/%d\n",
-                   quest->progress, quest->target);
+                printf("Победа! Прогресс квеста: %d/%d\n",
+                       quest->progress, quest->target);
+            } else {
+                printf("Победа!\n");
+            }
         } else {
             if (!damage_player(actions->game, enemy_attack)) {
                 return 0;

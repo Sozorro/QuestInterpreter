@@ -59,7 +59,7 @@ int main(void) {
     add_token(&section, TOK_EOL, NULL);
 
     add_token(&section, TOK_IDENT, "item");
-    add_token(&section, TOK_STR, "Старый ключ");
+    add_token(&section, TOK_STR, "Ключ");
     add_token(&section, TOK_INT, "2");
     add_token(&section, TOK_EOL, NULL);
 
@@ -75,7 +75,7 @@ int main(void) {
 
     assert(game.level == 2);
     assert(game.experience == 50);
-    assert(game_get_item(&game, "Старый ключ") == 2);
+    assert(game_get_item(&game, "Ключ") == 2);
     assert(game_get_item(&game, "Меч героя") == 1);
 
     quest_reward_free(&reward);

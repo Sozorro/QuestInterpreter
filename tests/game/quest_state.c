@@ -26,14 +26,13 @@ int main(void) {
     assert(quest_advance(&list, "Крысы", 7));
 
     assert(quest_start(&list, "Ключ"));
-    assert(rats->status == QUEST_INTERRUPTED);
+    assert(rats->status == QUEST_ACTIVE);
     assert(key->status == QUEST_ACTIVE);
 
     assert(quest_cancel(&list, "Ключ"));
-    assert(quest_switch(&list, "Крысы"));
+    assert(rats->status == QUEST_ACTIVE);
 
     assert(rats->progress == 7);
-    assert(rats->status == QUEST_ACTIVE);
     assert(key->status == QUEST_CANCELLED);
 
     assert(quest_advance(&list, "Крысы", 13));
@@ -42,7 +41,6 @@ int main(void) {
     assert(rats->progress == 20);
     assert(rats->status == QUEST_COMPLETED);
 
-    assert(!quest_switch(&list, "Крысы"));
     assert(!quest_start(&list, "Крысы"));
     assert(!quest_resume(&list, "Крысы"));
 

@@ -25,23 +25,22 @@ int main(void) {
     game.attack = 8;
     game.defense = 5;
 
-    assert(game_add_item(&game, "Старый ключ", 2, 0, 10));
+    assert(game_add_item(&game, "Ключ", 2, 0, 10));
     assert(game_add_item(&game, "Меч героя", 1, 15, 80));
 
     assert(quest_add(&quests, "Крысы", 20));
-    assert(quest_add(&quests, "Старый ключ", 1));
+    assert(quest_add(&quests, "Ключ", 1));
 
     quest_progress *rats = quest_find(&quests, "Крысы");
     assert(rats != NULL);
 
     rats->reward.experience = 150;
-    assert(quest_add(&quests, "Ключ", 1));
 
     quest_progress *key = quest_find(&quests, "Ключ");
     assert(key != NULL);
 
     key->reward.experience = 25;
-    assert(game_add_item(&game, "Старый ключ", 1, 0, 0));
+    assert(game_add_item(&game, "Ключ", 1, 0, 0));
 
     quest_reward_item *reward_item = calloc(1, sizeof(*reward_item));
     assert(reward_item != NULL);
@@ -67,7 +66,7 @@ int main(void) {
     assert(loaded_game.attack == 8);
     assert(loaded_game.defense == 5);
 
-    assert(game_get_item(&loaded_game, "Старый ключ") == 3);
+    assert(game_get_item(&loaded_game, "Ключ") == 3);
     assert(game_get_item(&loaded_game, "Меч героя") == 1);
 
     rats = quest_find(&loaded_quests, "Крысы");

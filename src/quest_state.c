@@ -208,14 +208,6 @@ int quest_check_requirements(const quest_progress *quest, const game_state *game
     return 1;
 }
 
-static void interrupt_active(quest_list *list) {
-    for (quest_progress *quest = list->quests; quest != NULL; quest = quest->next) {
-        if (quest->status == QUEST_ACTIVE) {
-            quest->status = QUEST_INTERRUPTED;
-        }
-    }
-}
-
 int quest_start_checked(quest_list *list, const char *name, const game_state *game) {
     quest_progress *quest = quest_find(list, name);
 
@@ -224,7 +216,7 @@ int quest_start_checked(quest_list *list, const char *name, const game_state *ga
         return 0;
     }
 
-    interrupt_active(list);
+    
     quest->status = QUEST_ACTIVE;
     return 1;
 }
@@ -237,7 +229,7 @@ int quest_start(quest_list *list, const char *name) {
         return 0;
     }
 
-    interrupt_active(list);
+    
     quest->status = QUEST_ACTIVE;
     return 1;
 }
@@ -273,7 +265,7 @@ int quest_resume(quest_list *list, const char *name) {
         return 0;
     }
 
-    interrupt_active(list);
+    
     quest->status = QUEST_ACTIVE;
     return 1;
 }
@@ -286,7 +278,7 @@ int quest_resume_checked(quest_list *list, const char *name, const game_state *g
         return 0;
     }
 
-    interrupt_active(list);
+    
     quest->status = QUEST_ACTIVE;
     return 1;
 }
@@ -302,7 +294,7 @@ int quest_switch(quest_list *list, const char *name) {
         return 0;
     }
 
-    interrupt_active(list);
+    
     quest->status = QUEST_ACTIVE;
     return 1;
 }
@@ -318,7 +310,7 @@ int quest_switch_checked(quest_list *list, const char *name, const game_state *g
         return 0;
     }
 
-    interrupt_active(list);
+    
     quest->status = QUEST_ACTIVE;
     return 1;
 }

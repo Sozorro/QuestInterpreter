@@ -17,7 +17,7 @@ SECTION_END END
 QUEST_END
 QUEST_BEGIN
 SECTION_BEGIN INFO
-"Заброшенный ключ"
+"Ключ"
 "Найти старый ключ."
 SECTION_END INFO
 SECTION_BEGIN NEED

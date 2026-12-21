@@ -12,7 +12,7 @@ int main(void) {
     quest_list_init(&list);
 
     assert(quest_add(&list, "Крысы", 20));
-    assert(quest_add(&list, "Старый ключ", 1));
+    assert(quest_add(&list, "Ключ", 1));
     assert(quest_start(&list, "Крысы"));
     assert(quest_advance(&list, "Крысы", 5));
     assert(quest_cancel(&list, "Крысы"));
@@ -29,7 +29,7 @@ int main(void) {
     assert(strstr(buffer, "Крысы") != NULL);
     assert(strstr(buffer, "Отменён") != NULL);
     assert(strstr(buffer, "5/20") != NULL);
-    assert(strstr(buffer, "Старый ключ") != NULL);
+    assert(strstr(buffer, "Ключ") != NULL);
 
     fclose(output);
 

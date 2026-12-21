@@ -100,8 +100,8 @@ int main(void) {
     input.lines = search_lines;
     input.index = 0;
 
-    assert(game_search(&actions, "Поиск", "Старый ключ", 2));
-    assert(game_get_item(&game, "Старый ключ") == 1);
+    assert(game_search(&actions, "Поиск", "Ключ", 2));
+    assert(game_get_item(&game, "Ключ") == 1);
     assert(quest->progress == 1);
     assert(game_complete_reward(&actions, "Поиск"));
     assert(game.experience == 100);
