@@ -1,6 +1,6 @@
+
 #include <stdio.h>
 #include <string.h>
-
 #include "parser.h"
 
 int main(void)
@@ -8,21 +8,27 @@ int main(void)
     const char *source =
         "FILE_BEGIN\n"
         "QUEST_BEGIN\n"
+
         "SECTION_BEGIN INFO\n"
         "name = \"Убить 20 крыс\"\n"
-        "SECTION_END\n"
+        "SECTION_END INFO\n"
+
         "SECTION_BEGIN NEED\n"
         "level = 1\n"
-        "SECTION_END\n"
+        "SECTION_END NEED\n"
+
         "SECTION_BEGIN DO\n"
         "say \"Иди и убей крыс\"\n"
-        "SECTION_END\n"
+        "SECTION_END DO\n"
+
         "SECTION_BEGIN GIVE\n"
         "exp = 10\n"
-        "SECTION_END\n"
+        "SECTION_END GIVE\n"
+
         "SECTION_BEGIN END\n"
         "say \"Задание завершено\"\n"
-        "SECTION_END\n"
+        "SECTION_END END\n"
+
         "QUEST_END\n"
         "FILE_END\n";
 

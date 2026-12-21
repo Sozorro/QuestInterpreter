@@ -228,13 +228,267 @@ static void complete_active_quest(game_actions *actions, quest_list *quests) {
     }
 }
 
+static int read_choice(const char *prompt, int min, int max, int *choice) {
+    char input[NAME_SIZE];
+    char *end;
+    long value;
+
+    printf("%s", prompt);
+
+    if (!read_line(stdin, input, sizeof(input))) {
+        return 0;
+    }
+
+    value = strtol(input, &end, 10);
+
+    while (*end == ' ' || *end == '\t') {
+        end++;
+    }
+
+    if (end == input || *end != '\0' || value < min || value > max) {
+        printf("Некорректный выбор.\n");
+        return -1;
+    }
+
+    *choice = (int)value;
+    return 1;
+}
+
+static void print_help(void) {
+    printf("\n=== ПОМОЩЬ ===\n");
+    printf("MENU  - открыть главное меню\n");
+    printf("HELP  - показать эту справку\n");
+    printf("EXIT  - выйти из игры\n");
+    printf("\nДля просмотра игровых возможностей используйте MENU.\n");
+}
+
+static void quests_menu(quest_list *quests, game_state *game) {
+    char name[NAME_SIZE];
+    int choice;
+
+    for (;;) {
+        printf("\n=== КВЕСТЫ ===\n");
+        printf("1. Все квесты\n");
+        printf("2. Доступные квесты\n");
+        printf("3. Активный квест\n");
+        printf("4. Отменённые квесты\n");
+        printf("5. Начать квест\n");
+        printf("6. Прервать квест\n");
+        printf("7. Отменить квест\n");
+        printf("8. Возобновить отменённый квест\n");
+        printf("9. Переключить квест\n");
+        printf("10. Добавить прогресс вручную\n");
+        printf("0. Назад\n");
+
+        int result = read_choice("Выбор: ", 0, 10, &choice);
+
+        if (result == 0 || choice == 0) {
+            return;
+        }
+
+        if (result < 0) {
+            continue;
+        }
+
+        switch (choice) {
+            case 1:
+                quest_menu_print(stdout, quests);
+                break;
+
+            case 2:
+                quest_menu_print_status(stdout, quests, QUEST_AVAILABLE);
+                break;
+
+            case 3:
+                quest_menu_print_active(stdout, quests);
+                break;
+
+            case 4:
+                quest_menu_print_status(stdout, quests, QUEST_CANCELLED);
+                break;
+
+            case 5:
+                if (read_quest_name(name, sizeof(name))) {
+                    if (quest_start_checked(quests, name, game)) {
+                        printf("Квест начат.\n");
+                    } else {
+                        printf("Не удалось начать квест. Проверьте доступность и требования.\n");
+                    }
+                }
+                break;
+
+            case 6:
+                if (read_quest_name(name, sizeof(name))) {
+                    if (quest_interrupt(quests, name)) {
+                        printf("Квест прерван. Прогресс сохранён.\n");
+                    } else {
+                        printf("Не удалось прервать квест.\n");
+                    }
+                }
+                break;
+
+            case 7:
+                if (read_quest_name(name, sizeof(name))) {
+                    if (quest_cancel(quests, name)) {
+                        printf("Квест отменён.\n");
+                    } else {
+                        printf("Не удалось отменить квест.\n");
+                    }
+                }
+                break;
+
+            case 8:
+                if (read_quest_name(name, sizeof(name))) {
+                    if (quest_resume_checked(quests, name, game)) {
+                        printf("Квест возобновлён.\n");
+                    } else {
+                        printf("Не удалось возобновить квест.\n");
+                    }
+                }
+                break;
+
+            case 9:
+                if (read_quest_name(name, sizeof(name))) {
+                    if (quest_switch_checked(quests, name, game)) {
+                        printf("Квест переключён.\n");
+                    } else {
+                        printf("Не удалось переключить квест.\n");
+                    }
+                }
+                break;
+
+            case 10: {
+                int amount;
+
+                if (read_quest_name(name, sizeof(name)) &&
+                    read_number("Количество прогресса: ", &amount)) {
+                    if (quest_advance(quests, name, amount)) {
+                        printf("Прогресс обновлён.\n");
+                    } else {
+                        printf("Не удалось изменить прогресс.\n");
+                    }
+                }
+                break;
+            }
+        }
+    }
+}
+
+static void actions_menu(game_actions *actions, quest_list *quests) {
+    int choice;
+
+    for (;;) {
+        printf("\n=== ДЕЙСТВИЯ ===\n");
+        printf("1. Сражаться с крысами\n");
+        printf("2. Искать старый ключ\n");
+        printf("3. Угадать число\n");
+        printf("0. Назад\n");
+
+        int result = read_choice("Выбор: ", 0, 3, &choice);
+
+        if (result == 0 || choice == 0) {
+            return;
+        }
+
+        if (result < 0) {
+            continue;
+        }
+
+        switch (choice) {
+            case 1:
+                if (game_fight(actions, "Крысы", "Крыса", 20, 0)) {
+                    complete_active_quest(actions, quests);
+                    printf("Сражение завершено.\n");
+                } else {
+                    printf("Сражение прервано или недоступно.\n");
+                }
+                break;
+
+            case 2:
+                if (game_search(actions, "Старый ключ", "Старый ключ", 5)) {
+                    complete_active_quest(actions, quests);
+                    printf("Поиск завершён.\n");
+                } else {
+                    printf("Поиск прерван или недоступен.\n");
+                }
+                break;
+
+            case 3:
+                if (game_guess(actions, "Угадай число", 7)) {
+                    complete_active_quest(actions, quests);
+                    printf("Попытка завершена.\n");
+                } else {
+                    printf("Попытка прервана или недоступна.\n");
+                }
+                break;
+        }
+    }
+}
+
+static void main_menu(
+    game_state *game,
+    quest_list *quests,
+    game_actions *actions
+) {
+    int choice;
+
+    for (;;) {
+        printf("\n=== ГЛАВНОЕ МЕНЮ ===\n");
+        printf("1. Квесты\n");
+        printf("2. Действия\n");
+        printf("3. Персонаж\n");
+        printf("4. Сохранить игру\n");
+        printf("5. Загрузить игру\n");
+        printf("0. Назад\n");
+
+        int result = read_choice("Выбор: ", 0, 5, &choice);
+
+        if (result == 0 || choice == 0) {
+            return;
+        }
+
+        if (result < 0) {
+            continue;
+        }
+
+        switch (choice) {
+            case 1:
+                quests_menu(quests, game);
+                break;
+
+            case 2:
+                actions_menu(actions, quests);
+                break;
+
+            case 3:
+                game_actions_print(stdout, actions);
+                break;
+
+            case 4:
+                if (game_save(SAVE_FILE, game, quests)) {
+                    printf("Игра сохранена в %s.\n", SAVE_FILE);
+                } else {
+                    printf("Не удалось сохранить игру.\n");
+                }
+                break;
+
+            case 5:
+                if (game_load(SAVE_FILE, game, quests)) {
+                    printf("Игра загружена из %s.\n", SAVE_FILE);
+                } else {
+                    printf("Не удалось загрузить сохранение.\n");
+                }
+                break;
+        }
+    }
+}
+
 static int game_menu(const char *filename) {
     game_state game;
     quest_list quests;
     game_actions actions;
     ast_file *ast = NULL;
     char *text = NULL;
-    char name[NAME_SIZE];
 
     game_init(&game);
     quest_list_init(&quests);
@@ -283,6 +537,13 @@ static int game_menu(const char *filename) {
         }
 
         printf("Загружено квестов: %d\n", loaded);
+        printf("Список квестов:\n");
+
+        for (quest_progress *quest = quests.quests;
+            quest != NULL;
+            quest = quest->next) {
+            printf("- %s\n", quest->name);
+        }
     } else {
         if (!quest_add(&quests, "Крысы", 20) ||
             !quest_add(&quests, "Старый ключ", 1) ||
@@ -296,180 +557,52 @@ static int game_menu(const char *filename) {
 
     game_actions_init(&actions, &game, &quests, read_line, stdin);
 
-    for (;;) {
-        printf("\n=== МЕНЮ ИГРЫ ===\n");
-        printf("1. Все квесты\n");
-        printf("2. Доступные квесты\n");
-        printf("3. Активный квест\n");
-        printf("4. Отменённые квесты\n");
-        printf("5. Начать квест\n");
-        printf("6. Прервать квест\n");
-        printf("7. Отменить квест\n");
-        printf("8. Возобновить отменённый квест\n");
-        printf("9. Переключить квест\n");
-        printf("10. Добавить прогресс вручную\n");
-        printf("11. Сражаться с крысами\n");
-        printf("12. Искать старый ключ\n");
-        printf("13. Угадать число\n");
-        printf("14. Характеристики персонажа\n");
-        printf("15. Сохранить игру\n");
-        printf("16. Загрузить игру\n");
-        printf("0. Выход\n");
-        printf("Выбор: ");
+        printf("\nИгра запущена!\n");
+    printf("Введите MENU для открытия меню или HELP для справки.\n");
 
+    for (;;) {
         char input[NAME_SIZE];
+
+        printf("\n> ");
 
         if (!read_line(stdin, input, sizeof(input))) {
             break;
         }
 
-        char *end;
-        long choice = strtol(input, &end, 10);
+        char *start = input;
 
-        while (*end == ' ' || *end == '\t') {
-            end++;
+        while (*start == ' ' || *start == '\t') {
+            start++;
         }
 
-        if (end == input || *end != '\0' || choice < 0 || choice > 16) {
-            printf("Неизвестная команда.\n");
-            continue;
+        char *end = start + strlen(start);
+
+        while (end > start &&
+               (end[-1] == ' ' || end[-1] == '\t')) {
+            end--;
         }
 
-        if (choice == 0) {
+        *end = '\0';
+
+        if (strcasecmp(start, "MENU") == 0 ||
+            strcasecmp(start, "МЕНЮ") == 0) {
+            main_menu(&game, &quests, &actions);
+        }
+        else if (strcasecmp(start, "HELP") == 0 ||
+                 strcasecmp(start, "ПОМОЩЬ") == 0) {
+            print_help();
+        }
+        else if (strcasecmp(start, "EXIT") == 0 ||
+                 strcasecmp(start, "ВЫХОД") == 0) {
+            printf("Выход из игры.\n");
             break;
         }
-
-        switch (choice) {
-            case 1:
-                quest_menu_print(stdout, &quests);
-                break;
-
-            case 2:
-                quest_menu_print_status(stdout, &quests, QUEST_AVAILABLE);
-                break;
-
-            case 3:
-                quest_menu_print_active(stdout, &quests);
-                break;
-
-            case 4:
-                quest_menu_print_status(stdout, &quests, QUEST_CANCELLED);
-                break;
-
-            case 5:
-                if (read_quest_name(name, sizeof(name))) {
-                    if (quest_start_checked(&quests, name, &game)) {
-                        printf("Квест начат.\n");
-                    } else {
-                        printf("Не удалось начать квест. Проверьте доступность и требования.\n");
-                    }
-                }
-                break;
-
-            case 6:
-                if (read_quest_name(name, sizeof(name))) {
-                    if (quest_interrupt(&quests, name)) {
-                        printf("Квест прерван. Прогресс сохранён.\n");
-                    } else {
-                        printf("Не удалось прервать квест.\n");
-                    }
-                }
-                break;
-
-            case 7:
-                if (read_quest_name(name, sizeof(name))) {
-                    if (quest_cancel(&quests, name)) {
-                        printf("Квест отменён. Прогресс сохранён.\n");
-                    } else {
-                        printf("Не удалось отменить квест.\n");
-                    }
-                }
-                break;
-
-            case 8:
-                if (read_quest_name(name, sizeof(name))) {
-                    if (quest_resume_checked(&quests, name, &game)) {
-                        printf("Квест возобновлён.\n");
-                    } else {
-                        printf("Не удалось возобновить квест. Проверьте требования.\n");
-                    }
-                }
-                break;
-
-            case 9:
-                if (read_quest_name(name, sizeof(name))) {
-                    if (quest_switch_checked(&quests, name, &game)) {
-                        printf("Квест переключён.\n");
-                    } else {
-                        printf("Не удалось переключить квест. Возможно, не выполнены требования.\n");
-                    }
-                }
-                break;
-
-            case 10: {
-                int amount;
-
-                if (read_quest_name(name, sizeof(name)) &&
-                    read_number("Количество прогресса: ", &amount)) {
-                    if (quest_advance(&quests, name, amount)) {
-                        printf("Прогресс обновлён.\n");
-                    } else {
-                        printf("Не удалось изменить прогресс.\n");
-                    }
-                }
-                break;
-            }
-
-            case 11:
-                if (game_fight(&actions, "Крысы", "Крыса", 20, 0)) {
-                    complete_active_quest(&actions, &quests);
-                    printf("Сражение завершено.\n");
-                } else {
-                    printf("Сражение прервано или недоступно.\n");
-                }
-                break;
-
-            case 12:
-                if (game_search(&actions, "Старый ключ", "Старый ключ", 5)) {
-                    complete_active_quest(&actions, &quests);
-                    printf("Поиск завершён.\n");
-                } else {
-                    printf("Поиск прерван или недоступен.\n");
-                }
-                break;
-
-            case 13:
-                if (game_guess(&actions, "Угадай число", 7)) {
-                    complete_active_quest(&actions, &quests);
-                    printf("Попытка завершена.\n");
-                } else {
-                    printf("Попытка прервана или недоступна.\n");
-                }
-                break;
-
-            case 14:
-                game_actions_print(stdout, &actions);
-                break;
-
-            case 15:
-                if (game_save(SAVE_FILE, &game, &quests)) {
-                    printf("Игра сохранена в %s.\n", SAVE_FILE);
-                } else {
-                    printf("Не удалось сохранить игру.\n");
-                }
-                break;
-
-            case 16:
-                if (game_load(SAVE_FILE, &game, &quests)) {
-                    printf("Игра загружена из %s.\n", SAVE_FILE);
-                } else {
-                    printf("Не удалось загрузить сохранение.\n");
-                }
-                break;
-
-            default:
-                printf("Неизвестная команда.\n");
-                break;
+        else if (start[0] == '\0') {
+            continue;
+        }
+        else {
+            printf("Неизвестная команда: %s\n", start);
+            printf("Введите HELP для просмотра команд.\n");
         }
     }
 

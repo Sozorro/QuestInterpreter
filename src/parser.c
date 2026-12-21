@@ -156,23 +156,29 @@ static void add_quest(ast_file *file, ast_quest *quest) {
     file->quests_tail = quest;
 }
 
+
 static ast_section *parse_section(ast_quest *quest, int used[]) {
     int line = ps.current.line;
+
     if (!expect_word("SECTION_BEGIN")) {
         recover_line();
         return NULL;
     }
+
     if (ps.current.kind != TOK_IDENT || ps.current.str == NULL) {
         parser_error(ps.current.line, "ожидалось имя секции");
         recover_line();
         return NULL;
     }
+
     int id = section_id(ps.current.str);
+
     if (id < 0) {
         parser_error(ps.current.line, "неизвестная секция");
         recover_line();
         return NULL;
     }
+
     if (used[id]) {
         parser_error(ps.current.line, "секция повторяется");
         recover_line();
@@ -180,44 +186,97 @@ static ast_section *parse_section(ast_quest *quest, int used[]) {
     }
 
     used[id] = 1;
+
     ast_section *section = new_section(ps.current.str, line);
+
     if (section == NULL) {
         parser_error(line, "не удалось выделить память");
         return NULL;
     }
 
     advance();
+
     if (!expect_line_end()) {
         free(section->name);
         free(section);
         return NULL;
     }
 
-    
-    while (ps.current.kind != TOK_EOF && !is_word("SECTION_END")) {
+    /* Читаем содержимое секции до SECTION_END. */
+    while (ps.current.kind != TOK_EOF &&
+           !is_word("SECTION_END")) {
+
         if (!add_token(section, ps.current)) {
-            parser_error(ps.current.line, "не удалось выделить память");
+            parser_error(
+                ps.current.line,
+                "не удалось выделить память"
+            );
+
             free(section->name);
             free(section);
             return NULL;
         }
+
         advance();
     }
 
-    if (!expect_word("SECTION_END")) {
-        parser_error(ps.current.line, "не найдена граница секции");
+    if (ps.current.kind == TOK_EOF) {
+        parser_error(
+            line,
+            "секция не закрыта SECTION_END"
+        );
+
         free(section->name);
         free(section);
         return NULL;
     }
+
+    advance(); /* Пропускаем SECTION_END. */
+
+    /* После SECTION_END обязательно должно идти имя. */
+    if (ps.current.kind != TOK_IDENT ||
+        ps.current.str == NULL) {
+
+        parser_error(
+            ps.current.line,
+            "после SECTION_END ожидалось имя секции"
+        );
+
+        recover_line();
+
+        free(section->name);
+        free(section);
+        return NULL;
+    }
+
+    /* Проверяем совпадение имён. */
+    if (strcmp(section->name, ps.current.str) != 0) {
+        parser_error(
+            ps.current.line,
+            "имя закрывающей секции не совпадает с открывающей"
+        );
+
+        advance();
+        recover_line();
+
+        free(section->name);
+        free(section);
+        return NULL;
+    }
+
+    advance();
+
     if (!expect_line_end()) {
         free(section->name);
         free(section);
         return NULL;
     }
+
     (void)quest;
+
     return section;
 }
+
 
 static ast_quest *parse_quest(void) {
     int line = ps.current.line;
