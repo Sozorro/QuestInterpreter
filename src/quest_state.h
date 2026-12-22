@@ -16,7 +16,6 @@ typedef enum {
 typedef enum {
     QUEST_AVAILABLE,
     QUEST_ACTIVE,
-    QUEST_INTERRUPTED,
     QUEST_CANCELLED,
     QUEST_COMPLETED
 } quest_status;
@@ -49,6 +48,7 @@ typedef struct quest_requirement {
 
 typedef struct quest_progress {
     char *name;
+    char *description;
     int progress;
     int target;
     int repeatable;
@@ -75,12 +75,12 @@ int quest_add_requirement(quest_progress *quest, quest_need_kind kind,
 int quest_check_requirements(const quest_progress *quest, const game_state *game);
 int quest_start_checked(quest_list *list, const char *name, const game_state *game);
 int quest_start(quest_list *list, const char *name);
-int quest_interrupt(quest_list *list, const char *name);
 int quest_cancel(quest_list *list, const char *name);
 int quest_resume(quest_list *list, const char *name);
 int quest_resume_checked(quest_list *list, const char *name, const game_state *game);
 int quest_advance(quest_list *list, const char *name, int amount);
 int quest_complete(quest_list *list, const char *name);
 int quest_set_actions(quest_progress *quest, unsigned actions);
+int quest_set_description(quest_progress *quest, const char *description);
 
 #endif

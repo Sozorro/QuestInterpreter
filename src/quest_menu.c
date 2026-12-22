@@ -1,3 +1,4 @@
+#include "game.h"
 #include "quest_menu.h"
 
 static const char *status_name(quest_status status) {
@@ -6,8 +7,6 @@ static const char *status_name(quest_status status) {
             return "Доступен";
         case QUEST_ACTIVE:
             return "Выполняется";
-        case QUEST_INTERRUPTED:
-            return "Прерван";
         case QUEST_CANCELLED:
             return "Отменён";
         case QUEST_COMPLETED:
@@ -15,6 +14,46 @@ static const char *status_name(quest_status status) {
     }
 
     return "Неизвестен";
+}
+
+static const char *compare_name(quest_compare_kind compare) {
+    switch (compare) {
+        case QUEST_COMPARE_GREATER_EQUAL:
+            return "не меньше";
+        case QUEST_COMPARE_GREATER:
+            return "больше";
+        case QUEST_COMPARE_EQUAL:
+            return "ровно";
+        case QUEST_COMPARE_NOT_EQUAL:
+            return "не";
+        case QUEST_COMPARE_LESS_EQUAL:
+            return "не больше";
+        case QUEST_COMPARE_LESS:
+            return "меньше";
+    }
+
+    return "???";
+}
+
+
+static void print_requirement_kind(FILE *output, const quest_requirement *requirement) {
+    switch (requirement->kind) {
+        case QUEST_NEED_LEVEL:
+            fprintf(output, "уровень");
+            break;
+        case QUEST_NEED_HEALTH:
+            fprintf(output, "здоровье");
+            break;
+        case QUEST_NEED_ATTACK:
+            fprintf(output, "атака");
+            break;
+        case QUEST_NEED_DEFENSE:
+            fprintf(output, "защита");
+            break;
+        case QUEST_NEED_ITEM:
+            fprintf(output, "предмет \"%s\"", requirement->item != NULL ? requirement->item : "?");
+            break;
+    }
 }
 
 void quest_menu_print(FILE *output, const quest_list *list) {
@@ -73,4 +112,113 @@ void quest_menu_print_status(FILE *output, const quest_list *list, quest_status 
 
 void quest_menu_print_active(FILE *output, const quest_list *list) {
     quest_menu_print_status(output, list, QUEST_ACTIVE);
+}
+
+void quest_menu_print_details(FILE *output, const quest_progress *quest, const game_state *game) {
+    if (output == NULL || quest == NULL || quest->name == NULL) {
+        return;
+    }
+
+    fprintf(output, "\n=== %s ===\n", quest->name);
+    fprintf(output, "Описание: %s\n", quest->description != NULL ? quest->description : "(нет)");
+    fprintf(output, "Статус: %s\n", status_name(quest->status));
+    fprintf(output, "Прогресс: %d/%d\n", quest->progress, quest->target);
+    fprintf(output, "Повторяемый: %s\n", quest->repeatable ? "да" : "нет");
+
+    fprintf(output, "Действия:");
+    if (quest->actions == QUEST_ACTION_NONE) {
+        fprintf(output, " нет");
+    } else {
+        if ((quest->actions & QUEST_ACTION_FIGHT) != 0) {
+            fprintf(output, " бой");
+        }
+        if ((quest->actions & QUEST_ACTION_SEARCH) != 0) {
+            fprintf(output, " поиск");
+        }
+        if ((quest->actions & QUEST_ACTION_GUESS) != 0) {
+            fprintf(output, " угадывание");
+        }
+    }
+    fprintf(output, "\n");
+
+    if (quest->requirements == NULL) {
+        fprintf(output, "Требования: нет\n");
+    } else {
+        fprintf(output, "Требования:\n");
+        for (const quest_requirement *requirement = quest->requirements;
+             requirement != NULL; requirement = requirement->next) {
+            fprintf(output, "  - ");
+            print_requirement_kind(output, requirement);
+            fprintf(output, " %s %d\n", compare_name(requirement->compare), requirement->number);
+        }
+    }
+
+    fprintf(output, "Условие выполнено: %s\n", quest_check_requirements(quest, game) ? "да" : "нет");
+
+    fprintf(output, "Награда: опыт %d", quest->reward.experience);
+    if (quest->reward.items == NULL) {
+        fprintf(output, ", предметов нет\n");
+    } else {
+        fprintf(output, "\n");
+        for (const quest_reward_item *item = quest->reward.items;
+             item != NULL; item = item->next) {
+            fprintf(output, "  - %s x%d\n", item->name != NULL ? item->name : "?", item->count);
+        }
+    }
+}
+
+int quest_menu_count_matching(const quest_list *list, quest_match_fn match, const void *ctx) {
+    int count = 0;
+
+    if (list == NULL || match == NULL) {
+        return 0;
+    }
+
+    for (const quest_progress *quest = list->quests; quest != NULL; quest = quest->next) {
+        if (match(quest, ctx)) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+quest_progress *quest_menu_quest_at_matching(quest_list *list, quest_match_fn match, const void *ctx, int n) {
+    int count = 0;
+
+    if (list == NULL || match == NULL || n < 1) {
+        return NULL;
+    }
+
+    for (quest_progress *quest = list->quests; quest != NULL; quest = quest->next) {
+        if (match(quest, ctx)) {
+            count++;
+            if (count == n) {
+                return quest;
+            }
+        }
+    }
+
+    return NULL;
+}
+
+void quest_menu_print_indexed(FILE *output, const quest_list *list, quest_match_fn match, const void *ctx) {
+    int printed = 0;
+
+    if (output == NULL || list == NULL || match == NULL) {
+        return;
+    }
+
+    for (const quest_progress *quest = list->quests; quest != NULL; quest = quest->next) {
+        if (match(quest, ctx)) {
+            fprintf(output, "%d. %s | %s | %d/%d\n",
+                    printed + 1, quest->name, status_name(quest->status),
+                    quest->progress, quest->target);
+            printed++;
+        }
+    }
+
+    if (printed == 0) {
+        fprintf(output, "Квестов в этой категории нет.\n");
+    }
 }

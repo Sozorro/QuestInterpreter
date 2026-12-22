@@ -17,6 +17,26 @@ static const ast_section *find_section(const ast_quest *quest, const char *name)
     return NULL;
 }
 
+static const char *read_quest_description(const ast_section *section) {
+    if (section == NULL) {
+        return NULL;
+    }
+
+    int seen_name = 0;
+
+    for (const ast_token *token = section->tokens; token != NULL; token = token->next) {
+        if (token->kind == TOK_STR && token->text != NULL && token->text[0] != '\0') {
+            if (seen_name == 0) {
+                seen_name = 1;          // первый строковый токен — название, пропускаем
+                continue;
+            }
+            return token->text;         // второй — описание
+        }
+    }
+
+    return NULL;
+}
+
 static const char *read_quest_name(const ast_section *section) {
     if (section == NULL) {
         return NULL;
@@ -244,12 +264,12 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
 
     int count = 0;
 
-    for (const ast_quest *quest = file->quests;
-         quest != NULL; quest = quest->next) {
+    for (const ast_quest *quest = file->quests; quest != NULL; quest = quest->next) {
         const ast_section *info = find_section(quest, "INFO");
         const ast_section *need = find_section(quest, "NEED");
         const ast_section *give = find_section(quest, "GIVE");
         const char *name = read_quest_name(info);
+        const char *description = read_quest_description(info);
         int target = read_quest_target(info);
         int repeatable = read_quest_repeatable(info);
 
@@ -276,6 +296,7 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
         if (loaded == NULL ||
             !quest_set_repeatable(loaded, repeatable) ||
             !quest_set_actions(loaded, actions) ||
+            !quest_set_description(loaded, description) ||
             !parse_need_section(loaded, need) ||
             !quest_reward_parse(&loaded->reward, give, &errors) ||
             errors != 0) {

@@ -162,8 +162,9 @@ static int write_requirements(FILE *file, const quest_progress *quest) {
 }
 
 static int write_quests(FILE *file, const quest_list *quests) {
-    for (const quest_progress *quest = quests->quests;
-         quest != NULL; quest = quest->next) {
+    for (const quest_progress *quest = quests->quests; quest != NULL; quest = quest->next) {
+        int has_description = quest->description != NULL && quest->description[0] != '\0';
+
         if (quest->name == NULL || quest->progress < 0 ||
             quest->target < 1 || quest->progress > quest->target ||
             quest->status < QUEST_AVAILABLE || quest->status > QUEST_COMPLETED ||
@@ -179,6 +180,8 @@ static int write_quests(FILE *file, const quest_list *quests) {
 
         if (fprintf(file, "QUEST ") < 0 ||
             !write_text(file, quest->name) ||
+            fprintf(file, " ") < 0 || 
+            (has_description ? !write_text(file, quest->description) : fprintf(file, "-") < 0) ||
             fprintf(file, " %d %d %d %d %u\n",
                 quest->progress, quest->target,
                 quest->status, quest->repeatable, quest->actions) < 0 ||
@@ -187,8 +190,7 @@ static int write_quests(FILE *file, const quest_list *quests) {
             return 0;
         }
 
-        for (const quest_reward_item *item = quest->reward.items;
-             item != NULL; item = item->next) {
+        for (const quest_reward_item *item = quest->reward.items; item != NULL; item = item->next) {
             if (item->name == NULL || item->count < 1 ||
                 fprintf(file, "REWARD_ITEM ") < 0 ||
                 !write_text(file, item->name) ||
@@ -296,7 +298,7 @@ static int read_item(game_state *game, char *line) {
     return success;
 }
 
-static int read_quest_header(char *line, char **name, int *values) {
+static int read_quest_header(char *line, char **name, char **description, int *values) {
     if (strncmp(line, "QUEST ", 6) != 0) {
         return 0;
     }
@@ -315,9 +317,33 @@ static int read_quest_header(char *line, char **name, int *values) {
         return 0;
     }
 
-    if (!parse_values(end + 1, values, 5)) {
+    char *desc_start = end + 1;
+    char *desc_end = strchr(desc_start, ' ');
+
+    if (desc_end == NULL) {
         free(*name);
         *name = NULL;
+        return 0;
+    }
+
+    *desc_end = '\0';
+
+    if (strcmp(desc_start, "-") == 0) {
+        *description = NULL;
+    } else {
+        *description = read_text(desc_start);
+        if (*description == NULL) {
+            free(*name);
+            *name = NULL;
+            return 0;
+        }
+    }
+
+    if (!parse_values(desc_end + 1, values, 5)) {
+        free(*name);
+        free(*description);
+        *name = NULL;
+        *description = NULL;
         return 0;
     }
 
@@ -430,9 +456,10 @@ static int read_reward(FILE *file, quest_progress *quest, char *line) {
 
 static int read_quest(FILE *file, quest_list *quests, char *line) {
     char *name = NULL;
+    char *description = NULL;
     int values[5];
 
-    if (!read_quest_header(line, &name, values)) {
+    if (!read_quest_header(line, &name, &description, values)) {
         return 0;
     }
 
@@ -441,6 +468,7 @@ static int read_quest(FILE *file, quest_list *quests, char *line) {
         (values[2] == QUEST_COMPLETED && values[3] != 0) ||
         !quest_add(quests, name, values[1])) {
         free(name);
+        free(description);
         return 0;
     }
 
@@ -448,9 +476,11 @@ static int read_quest(FILE *file, quest_list *quests, char *line) {
     free(name);
 
     if (quest == NULL) {
+        free(description);
         return 0;
     }
 
+    quest->description = description;
     quest->progress = values[0];
     quest->status = (quest_status)values[2];
     quest->repeatable = values[3];

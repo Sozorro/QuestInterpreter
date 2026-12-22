@@ -47,6 +47,7 @@ void quest_list_free(quest_list *list) {
         free(quest->name);
         quest_reward_free(&quest->reward);
         free_requirements(quest->requirements);
+        free(quest->description);
         free(quest);
         quest = next;
     }
@@ -75,6 +76,20 @@ int quest_set_actions(quest_progress *quest, unsigned actions) {
 
     quest->actions = actions;
     return 1;
+}
+
+int quest_set_description(quest_progress *quest, const char *description) {
+    if (quest == NULL) {
+        return 0;
+    }
+
+    if (description == NULL) {
+        quest->description = NULL;
+        return 1;
+    }
+
+    quest->description = copy_text(description);
+    return quest->description != NULL;
 }
 
 int quest_add(quest_list *list, const char *name, int target) {
@@ -243,22 +258,10 @@ int quest_start(quest_list *list, const char *name) {
     return 1;
 }
 
-int quest_interrupt(quest_list *list, const char *name) {
-    quest_progress *quest = quest_find(list, name);
-
-    if (quest == NULL || quest->status != QUEST_ACTIVE) {
-        return 0;
-    }
-
-    quest->status = QUEST_INTERRUPTED;
-    return 1;
-}
-
 int quest_cancel(quest_list *list, const char *name) {
     quest_progress *quest = quest_find(list, name);
 
-    if (quest == NULL ||
-        (quest->status != QUEST_ACTIVE && quest->status != QUEST_INTERRUPTED)) {
+    if (quest == NULL || quest->status != QUEST_ACTIVE) {
         return 0;
     }
 

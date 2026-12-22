@@ -140,7 +140,7 @@ echo "PASS: quest_run"
 0
 EOF
 
-if ! grep -q "Крысы" "$ACTUAL" || ! grep -q "Ключ" "$ACTUAL"; then
+if ! grep -q "Крысы" "$ACTUAL" || ! grep -q "Потерянный ключ" "$ACTUAL"; then
     echo "FAIL: game_loader"
     exit 1
 fi
