@@ -18,6 +18,8 @@
 #define NAME_SIZE 256
 #define SAVE_FILE "save.dat"
 
+#define CLEAR_SCREEN "\033[2J\033[H"   // очистить экран и вернуть курсор в левый верхний угол
+
 static int read_line(void *context, char *buffer, size_t size) {
     FILE *input = context;
 
@@ -57,7 +59,7 @@ static int read_number(const char *prompt, int *number) {
 
 static int ask_filename(char *buf, size_t size) {
     for (;;) {
-        printf("Введите имя файла (или e/exit для выхода): \n");
+        printf("\nВведите имя файла (или e/exit для выхода): \n");
 
         if (fgets(buf, (int)size, stdin) == NULL) {
             return 0;
@@ -256,6 +258,7 @@ static int read_choice(const char *prompt, int min, int max, int *choice) {
 }
 
 static void print_help(void) {
+    printf(CLEAR_SCREEN);
     printf("\n=== ПОМОЩЬ ===\n");
     printf("MENU  - открыть главное меню\n");
     printf("HELP  - показать эту справку\n");
@@ -263,10 +266,18 @@ static void print_help(void) {
     printf("\nДля просмотра игровых возможностей используйте MENU.\n");
 }
 
+// Нужна, чтобы сообщение о результате действия не стиралось сразу CLEAR_SCREEN.
+static int wait_enter(void) {
+    printf("\nНажмите Enter, чтобы продолжить...");
+    char buffer[NAME_SIZE];
+    return read_line(stdin, buffer, sizeof(buffer));
+}
+
 static void quests_menu(quest_list *quests, game_state *game) {
     int choice;
 
     for (;;) {
+        printf(CLEAR_SCREEN);
         printf("\n=== КВЕСТЫ ===\n");
         printf("1. Все квесты\n");
         printf("2. Доступные квесты\n");
@@ -463,6 +474,10 @@ static void quests_menu(quest_list *quests, game_state *game) {
                 }
                 break;
         }
+
+        if (!wait_enter()) { 
+            return; 
+        }
     }
 }
 
@@ -486,6 +501,7 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
     int choice;
 
     for (;;) {
+        printf(CLEAR_SCREEN);
         int search_available = has_active_action(quests, QUEST_ACTION_SEARCH);
         int guess_available  = has_active_action(quests, QUEST_ACTION_GUESS);
 
@@ -550,6 +566,10 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
                 }
                 break;
         }
+
+        if (!wait_enter()) {
+            return;
+        }
     }
 }
 
@@ -557,6 +577,7 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
     int choice;
 
     for (;;) {
+        printf(CLEAR_SCREEN);
         printf("\n=== ГЛАВНОЕ МЕНЮ ===\n");
         printf("1. Квесты\n");
         printf("2. Действия\n");
@@ -603,6 +624,10 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
                     printf("Не удалось загрузить сохранение.\n");
                 }
                 break;
+        }
+        
+        if (!wait_enter()) {
+            return;
         }
     }
 }
@@ -679,8 +704,7 @@ static int game_menu(const char *filename) {
         }
 
         quest_progress *q;
-
-                q = quest_find(&quests, "Крысы");
+        q = quest_find(&quests, "Крысы");
         if (q != NULL) {
             quest_set_actions(q, QUEST_ACTION_FIGHT);
             q->reward.experience = 150;
@@ -704,10 +728,13 @@ static int game_menu(const char *filename) {
 
     game_actions_init(&actions, &game, &quests, read_line, stdin);
 
-        printf("\nИгра запущена!\n");
+    printf("\nИгра запущена!\n");
     printf("Введите MENU для открытия меню или HELP для справки.\n");
 
+    int kostil = 0;
+
     for (;;) {
+
         char input[NAME_SIZE];
 
         printf("\n> ");
@@ -724,8 +751,7 @@ static int game_menu(const char *filename) {
 
         char *end = start + strlen(start);
 
-        while (end > start &&
-               (end[-1] == ' ' || end[-1] == '\t')) {
+        while (end > start && (end[-1] == ' ' || end[-1] == '\t')) {
             end--;
         }
 
@@ -741,14 +767,15 @@ static int game_menu(const char *filename) {
         }
         else if (strcasecmp(start, "EXIT") == 0 ||
                  strcasecmp(start, "ВЫХОД") == 0) {
-            printf("Выход из игры.\n");
+            printf("\nВыход из игры.\n");
             break;
         }
         else if (start[0] == '\0') {
             continue;
         }
         else {
-            printf("Неизвестная команда: %s\n", start);
+            printf(CLEAR_SCREEN);
+            printf("\nНеизвестная команда: %s\n", start);
             printf("Введите HELP для просмотра команд.\n");
         }
     }
