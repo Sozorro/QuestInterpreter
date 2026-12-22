@@ -179,9 +179,9 @@ static int write_quests(FILE *file, const quest_list *quests) {
 
         if (fprintf(file, "QUEST ") < 0 ||
             !write_text(file, quest->name) ||
-            fprintf(file, " %d %d %d %d\n",
-                    quest->progress, quest->target,
-                    quest->status, quest->repeatable) < 0 ||
+            fprintf(file, " %d %d %d %d %u\n",
+                quest->progress, quest->target,
+                quest->status, quest->repeatable, quest->actions) < 0 ||
             !write_requirements(file, quest) ||
             fprintf(file, "REWARD %d\n", quest->reward.experience) < 0) {
             return 0;
@@ -315,7 +315,7 @@ static int read_quest_header(char *line, char **name, int *values) {
         return 0;
     }
 
-    if (!parse_values(end + 1, values, 4)) {
+    if (!parse_values(end + 1, values, 5)) {
         free(*name);
         *name = NULL;
         return 0;
@@ -430,7 +430,7 @@ static int read_reward(FILE *file, quest_progress *quest, char *line) {
 
 static int read_quest(FILE *file, quest_list *quests, char *line) {
     char *name = NULL;
-    int values[4];
+    int values[5];
 
     if (!read_quest_header(line, &name, values)) {
         return 0;
@@ -454,6 +454,7 @@ static int read_quest(FILE *file, quest_list *quests, char *line) {
     quest->progress = values[0];
     quest->status = (quest_status)values[2];
     quest->repeatable = values[3];
+    quest->actions = (unsigned)values[4];
 
     if (quest->status == QUEST_COMPLETED && quest->progress != quest->target) {
         return 0;

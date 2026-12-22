@@ -61,20 +61,6 @@ void game_actions_init(game_actions *actions, game_state *game, quest_list *ques
     actions->context = context;
 }
 
-static quest_progress *get_active_quest(game_actions *actions, const char *name) {
-    if (actions == NULL || actions->quests == NULL || name == NULL) {
-        return NULL;
-    }
-
-    quest_progress *quest = quest_find(actions->quests, name);
-
-    if (quest == NULL || quest->status != QUEST_ACTIVE) {
-        return NULL;
-    }
-
-    return quest;
-}
-
 static int damage_player(game_state *game, int enemy_attack) {
     if (game == NULL || enemy_attack < 0 ||
         game->health < 0 || game->max_health < 1 ||
@@ -104,22 +90,47 @@ static int damage_player(game_state *game, int enemy_attack) {
     return 1;
 }
 
-int game_fight(game_actions *actions, const char *quest_name, const char *enemy_name,
+static void advance_matching_quests(game_actions *actions, unsigned action_flag) {
+    if (actions == NULL || actions->quests == NULL) {
+        return;
+    }
+
+    for (quest_progress *quest = actions->quests->quests;
+         quest != NULL; quest = quest->next) {
+        if (quest->status != QUEST_ACTIVE) {
+            continue;
+        }
+
+        if ((quest->actions & action_flag) == 0) {
+            continue;
+        }
+
+        if (quest->progress >= quest->target) {
+            continue;
+        }
+
+        if (!quest_advance(actions->quests, quest->name, 1)) {
+            continue;
+        }
+
+        printf("Прогресс квеста «%s»: %d/%d\n",
+               quest->name, quest->progress, quest->target);
+
+        if (quest->progress >= quest->target) {
+            if (!game_complete_reward(actions, quest->name)) {
+                printf("Не удалось выдать награду за квест «%s».\n",
+                       quest->name);
+            }
+        }
+    }
+}
+
+int game_fight(game_actions *actions, const char *enemy_name,
                int target, int enemy_attack) {
     if (actions == NULL || actions->game == NULL ||
         enemy_name == NULL || target < 1 || enemy_attack < 0 ||
         actions->game->health <= 0 || actions->game->attack < 0) {
         return 0;
-    }
-
-    quest_progress *quest = NULL;
-
-    if (actions->quests != NULL && quest_name != NULL) {
-        quest = quest_find(actions->quests, quest_name);
-
-        if (quest != NULL && quest->status != QUEST_ACTIVE) {
-            quest = NULL;
-        }
     }
 
     int remaining = target;
@@ -142,16 +153,8 @@ int game_fight(game_actions *actions, const char *quest_name, const char *enemy_
         }
 
         if (actions->game->attack > enemy_attack) {
-            if (quest != NULL && quest->progress < quest->target) {
-                if (!quest_advance(actions->quests, quest_name, 1)) {
-                    return 0;
-                }
-
-                printf("Победа! Прогресс квеста: %d/%d\n",
-                       quest->progress, quest->target);
-            } else {
                 printf("Победа!\n");
-            }
+            advance_matching_quests(actions, QUEST_ACTION_FIGHT);
         } else {
             if (!damage_player(actions->game, enemy_attack)) {
                 return 0;
@@ -167,20 +170,16 @@ int game_fight(game_actions *actions, const char *quest_name, const char *enemy_
     return 1;
 }
 
-int game_search(game_actions *actions, const char *quest_name, const char *item_name,
-                int target) {
-    quest_progress *quest = get_active_quest(actions, quest_name);
-
-    if (quest == NULL || actions->game == NULL || item_name == NULL ||
+int game_search(game_actions *actions, const char *item_name, int target) {
+    if (actions == NULL || actions->game == NULL || item_name == NULL ||
         item_name[0] == '\0' || target < 1) {
         return 0;
     }
 
-    for (int attempt = 0; attempt < target && quest->progress < quest->target; attempt++) {
+    for (int attempt = 0; attempt < target; attempt++) {
         int found = 0;
 
-        if (!read_number(actions, "Введите 1, если нашли, или 0, если нет:\n", &found) ||
-            found > 1) {
+        if (!read_number(actions, "Введите 1, если нашли, или 0, если нет:\n", &found) || found > 1) {
             return 0;
         }
 
@@ -193,23 +192,17 @@ int game_search(game_actions *actions, const char *quest_name, const char *item_
             return 0;
         }
 
-        if (!quest_advance(actions->quests, quest_name, 1)) {
-            game_remove_item(actions->game, item_name, 1);
-            return 0;
-        }
-
-        printf("Предмет найден: %s. Прогресс: %d/%d\n",
-               item_name, quest->progress, quest->target);
+        printf("Предмет найден: %s.\n", item_name);
+        advance_matching_quests(actions, QUEST_ACTION_SEARCH);
     }
 
     return 1;
 }
 
-int game_guess(game_actions *actions, const char *quest_name, int answer) {
-    quest_progress *quest = get_active_quest(actions, quest_name);
+int game_guess(game_actions *actions, int answer) {
     int guess = 0;
 
-    if (quest == NULL || answer < 0 || actions->quests == NULL) {
+    if (actions == NULL || answer < 0 || actions->quests == NULL) {
         return 0;
     }
 
@@ -222,11 +215,8 @@ int game_guess(game_actions *actions, const char *quest_name, int answer) {
         return 1;
     }
 
-    if (!quest_advance(actions->quests, quest_name, 1)) {
-        return 0;
-    }
-
-    printf("Верно! Прогресс: %d/%d\n", quest->progress, quest->target);
+    printf("Верно!\n");
+    advance_matching_quests(actions, QUEST_ACTION_GUESS);
     return 1;
 }
 
@@ -254,9 +244,9 @@ int game_complete(game_actions *actions, const char *quest_name, int experience)
         return 0;
     }
 
-    quest_progress *quest = get_active_quest(actions, quest_name);
+    quest_progress *quest = quest_find(actions->quests, quest_name);
 
-    if (quest == NULL || quest->progress < quest->target) {
+    if (quest == NULL || quest->status != QUEST_ACTIVE || quest->progress < quest->target) {
         return 0;
     }
 
@@ -272,9 +262,9 @@ int game_complete_reward(game_actions *actions, const char *quest_name) {
         return 0;
     }
 
-    quest_progress *quest = get_active_quest(actions, quest_name);
+    quest_progress *quest = quest_find(actions->quests, quest_name);
 
-    if (quest == NULL || quest->progress < quest->target) {
+    if (quest == NULL || quest->status != QUEST_ACTIVE || quest->progress < quest->target) {
         return 0;
     }
 

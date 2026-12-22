@@ -90,6 +90,41 @@ static int read_quest_repeatable(const ast_section *section) {
     return 0;
 }
 
+static unsigned read_quest_actions(const ast_section *section) {
+    unsigned actions = QUEST_ACTION_NONE;
+
+    if (section == NULL) {
+        return actions;
+    }
+
+    for (const ast_token *token = section->tokens;
+         token != NULL; token = token->next) {
+        if (token->kind != TOK_IDENT || token->text == NULL ||
+            strcasecmp(token->text, "action") != 0) {
+            continue;
+        }
+
+        if (token->next == NULL || token->next->kind != TOK_IDENT ||
+            token->next->text == NULL) {
+            return (unsigned)-1;
+        }
+
+        const char *name = token->next->text;
+
+        if (strcasecmp(name, "fight") == 0) {
+            actions |= QUEST_ACTION_FIGHT;
+        } else if (strcasecmp(name, "search") == 0) {
+            actions |= QUEST_ACTION_SEARCH;
+        } else if (strcasecmp(name, "guess") == 0) {
+            actions |= QUEST_ACTION_GUESS;
+        } else {
+            return (unsigned)-1;
+        }
+    }
+
+    return actions;
+}
+
 static int parse_comparison(const ast_token *token, quest_compare_kind *compare) {
     if (token == NULL || token->kind != TOK_OP || token->text == NULL) {
         return 0;
@@ -218,6 +253,14 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
         int target = read_quest_target(info);
         int repeatable = read_quest_repeatable(info);
 
+        unsigned actions = read_quest_actions(info);
+
+        if (name == NULL || target < 1 || repeatable < 0 ||
+            actions == (unsigned)-1 ||
+            need == NULL || give == NULL) {
+            return -1;
+        }
+
         if (name == NULL || target < 1 || repeatable < 0 ||
             need == NULL || give == NULL) {
             return -1;
@@ -232,6 +275,7 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
 
         if (loaded == NULL ||
             !quest_set_repeatable(loaded, repeatable) ||
+            !quest_set_actions(loaded, actions) ||
             !parse_need_section(loaded, need) ||
             !quest_reward_parse(&loaded->reward, give, &errors) ||
             errors != 0) {

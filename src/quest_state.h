@@ -5,6 +5,14 @@
 #include "game.h"
 #include "quest_reward.h"
 
+
+typedef enum {
+    QUEST_ACTION_NONE = 0,
+    QUEST_ACTION_FIGHT = 1 << 0,
+    QUEST_ACTION_SEARCH = 1 << 1,
+    QUEST_ACTION_GUESS = 1 << 2
+} quest_action_flags;
+
 typedef enum {
     QUEST_AVAILABLE,
     QUEST_ACTIVE,
@@ -49,6 +57,7 @@ typedef struct quest_progress {
     quest_requirement *requirements;
     quest_requirement *requirements_tail;
     struct quest_progress *next;
+    unsigned actions;
 } quest_progress;
 
 typedef struct {
@@ -70,9 +79,8 @@ int quest_interrupt(quest_list *list, const char *name);
 int quest_cancel(quest_list *list, const char *name);
 int quest_resume(quest_list *list, const char *name);
 int quest_resume_checked(quest_list *list, const char *name, const game_state *game);
-int quest_switch(quest_list *list, const char *name);
-int quest_switch_checked(quest_list *list, const char *name, const game_state *game);
 int quest_advance(quest_list *list, const char *name, int amount);
 int quest_complete(quest_list *list, const char *name);
+int quest_set_actions(quest_progress *quest, unsigned actions);
 
 #endif

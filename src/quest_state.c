@@ -68,6 +68,15 @@ quest_progress *quest_find(quest_list *list, const char *name) {
     return NULL;
 }
 
+int quest_set_actions(quest_progress *quest, unsigned actions) {
+    if (quest == NULL) {
+        return 0;
+    }
+
+    quest->actions = actions;
+    return 1;
+}
+
 int quest_add(quest_list *list, const char *name, int target) {
     if (list == NULL || name == NULL || name[0] == '\0' || target < 1 ||
         quest_find(list, name) != NULL) {
@@ -283,37 +292,6 @@ int quest_resume_checked(quest_list *list, const char *name, const game_state *g
     return 1;
 }
 
-int quest_switch(quest_list *list, const char *name) {
-    quest_progress *quest = quest_find(list, name);
-
-    if (quest == NULL ||
-        (quest->status != QUEST_AVAILABLE &&
-         quest->status != QUEST_INTERRUPTED &&
-         quest->status != QUEST_CANCELLED) ||
-        quest->requirements != NULL) {
-        return 0;
-    }
-
-    
-    quest->status = QUEST_ACTIVE;
-    return 1;
-}
-
-int quest_switch_checked(quest_list *list, const char *name, const game_state *game) {
-    quest_progress *quest = quest_find(list, name);
-
-    if (quest == NULL ||
-        (quest->status != QUEST_AVAILABLE &&
-         quest->status != QUEST_INTERRUPTED &&
-         quest->status != QUEST_CANCELLED) ||
-        !quest_check_requirements(quest, game)) {
-        return 0;
-    }
-
-    
-    quest->status = QUEST_ACTIVE;
-    return 1;
-}
 
 int quest_advance(quest_list *list, const char *name, int amount) {
     quest_progress *quest = quest_find(list, name);

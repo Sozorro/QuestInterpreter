@@ -1,33 +1,116 @@
+// Тестовый квест для игрового режима:  ./compile_quest --game first.quest
+
 FILE_BEGIN
+
 QUEST_BEGIN
-SECTION_BEGIN INFO
-"Крысы"
-"Уничтожить крыс в подвале."
-target 20
-SECTION_END INFO
-SECTION_BEGIN NEED
-SECTION_END NEED
-SECTION_BEGIN DO
-say "Найди крыс."
-SECTION_END DO
-SECTION_BEGIN GIVE
-SECTION_END GIVE
-SECTION_BEGIN END
-SECTION_END END
+
+    SECTION_BEGIN INFO
+        "Крысы в подвале"      // название квеста
+        "Убей 5 крыс."         // описание
+        target 5               // сколько действий до завершения
+        action fight           // тип действия: бой
+    SECTION_END INFO
+
+    SECTION_BEGIN NEED
+        // пустая секция — квест доступен сразу, ничего не требуется
+    SECTION_END NEED
+
+    SECTION_BEGIN DO
+        say "Иди в подвал."
+        say "Найди крыс и прогони их."
+    SECTION_END DO
+
+    SECTION_BEGIN GIVE
+        experience 100         // награда за выполнение
+        item "Крысиная шкура" 3
+    SECTION_END GIVE
+
+    SECTION_BEGIN END
+    SECTION_END END
+
 QUEST_END
+
 QUEST_BEGIN
-SECTION_BEGIN INFO
-"Ключ"
-"Найти старый ключ."
-SECTION_END INFO
-SECTION_BEGIN NEED
-SECTION_END NEED
-SECTION_BEGIN DO
-say "Поищи ключ."
-SECTION_END DO
-SECTION_BEGIN GIVE
-SECTION_END GIVE
-SECTION_BEGIN END
-SECTION_END END
+
+    SECTION_BEGIN INFO
+        "Потерянный ключ"      // название квеста
+        "Найди ключ от чердака."
+        target 1
+        action search          // тип действия: поиск предмета
+    SECTION_END INFO
+
+    SECTION_BEGIN NEED
+        // пустая секция — квест доступен сразу
+    SECTION_END NEED
+
+    SECTION_BEGIN DO
+        say "Обыщи комнаты."
+        say "Ключ мог остаться в старом сундуке."
+    SECTION_END DO
+
+    SECTION_BEGIN GIVE
+        experience 50
+        item "Ключ" 1
+    SECTION_END GIVE
+
+    SECTION_BEGIN END
+    SECTION_END END
+
 QUEST_END
+
+QUEST_BEGIN
+
+    SECTION_BEGIN INFO
+        "Число удачи"          // название квеста
+        "Угадай число от 1 до 10."
+        target 1
+        action guess           // тип действия: угадывание числа
+    SECTION_END INFO
+
+    SECTION_BEGIN NEED
+        // пустая секция — квест доступен сразу
+    SECTION_END NEED
+
+    SECTION_BEGIN DO
+        say "Я загадал число."
+        say "Попробуй угадать его."
+    SECTION_END DO
+
+    SECTION_BEGIN GIVE
+        experience 30
+    SECTION_END GIVE
+
+    SECTION_BEGIN END
+    SECTION_END END
+
+QUEST_END
+
+QUEST_BEGIN
+
+    SECTION_BEGIN INFO
+        "Доставка припасов"    // название квеста
+        "Отнеси припасы на чердак."
+        target 3
+        action fight           // тип действия: бой
+    SECTION_END INFO
+
+    SECTION_BEGIN NEED
+        item "Ключ" >= 1          // нужен предмет из квеста "Потерянный ключ"
+    SECTION_END NEED
+
+    SECTION_BEGIN DO
+        say "Поднимись на чердак."
+        say "Отнеси припасы."
+    SECTION_END DO
+
+    SECTION_BEGIN GIVE
+        experience 70
+        item "Припасы" 1
+    SECTION_END GIVE
+
+    SECTION_BEGIN END
+    SECTION_END END
+
+QUEST_END
+
 FILE_END

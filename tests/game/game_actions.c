@@ -65,6 +65,7 @@ int main(void) {
     assert(quest_add(&quests, "Крысы", 2));
     quest = quest_find(&quests, "Крысы");
     quest->reward.experience = 100;
+    assert(quest_set_actions(quest, QUEST_ACTION_FIGHT));
     assert(quest_start(&quests, "Крысы"));
 
     input.lines = fight_lines;
@@ -72,38 +73,40 @@ int main(void) {
 
     game_actions_init(&actions, &game, &quests, test_read_line, &input);
 
-    assert(game_fight(&actions, "Крысы", "Крыса", 2, 0));
+    assert(game_fight(&actions, "Крыса", 2, 0));
     assert(quest->progress == 2);
-    assert(game_complete_reward(&actions, "Крысы"));
+    assert(quest->status == QUEST_COMPLETED);
     assert(game.experience == 0);
     assert(game.level == 2);
 
     assert(quest_add(&quests, "Число", 1));
     quest = quest_find(&quests, "Число");
     quest->reward.experience = 50;
+    assert(quest_set_actions(quest, QUEST_ACTION_GUESS));
     assert(quest_start(&quests, "Число"));
 
     input.lines = guess_lines;
     input.index = 0;
 
-    assert(game_guess(&actions, "Число", 7));
+    assert(game_guess(&actions, 7));
     assert(quest->progress == 1);
-    assert(game_complete_reward(&actions, "Число"));
+    assert(quest->status == QUEST_COMPLETED);
     assert(game.experience == 50);
 
     assert(quest_add(&quests, "Поиск", 1));
     quest = quest_find(&quests, "Поиск");
     quest->reward.experience = 50;
     assert(add_reward_item(&quest->reward, "Награда", 1));
+    assert(quest_set_actions(quest, QUEST_ACTION_SEARCH));
     assert(quest_start(&quests, "Поиск"));
 
     input.lines = search_lines;
     input.index = 0;
 
-    assert(game_search(&actions, "Поиск", "Ключ", 2));
+    assert(game_search(&actions, "Ключ", 2));
     assert(game_get_item(&game, "Ключ") == 1);
     assert(quest->progress == 1);
-    assert(game_complete_reward(&actions, "Поиск"));
+    assert(quest->status == QUEST_COMPLETED);
     assert(game.experience == 100);
     assert(game.level == 2);
     assert(game_get_item(&game, "Награда") == 1);
