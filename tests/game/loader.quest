@@ -16,8 +16,9 @@ QUEST_BEGIN
     SECTION_END NEED
 
     SECTION_BEGIN DO
-        say "Иди в подвал."
-        say "Найди крыс и прогони их."
+        action fight
+        target "Крыса"
+        count 5
     SECTION_END DO
 
     SECTION_BEGIN GIVE
@@ -44,8 +45,9 @@ QUEST_BEGIN
     SECTION_END NEED
 
     SECTION_BEGIN DO
-        say "Обыщи комнаты."
-        say "Ключ мог остаться в старом сундуке."
+        action search
+        target "Ключ"
+        count 1
     SECTION_END DO
 
     SECTION_BEGIN GIVE
@@ -72,8 +74,9 @@ QUEST_BEGIN
     SECTION_END NEED
 
     SECTION_BEGIN DO
-        say "Я загадал число."
-        say "Попробуй угадать его."
+        action guess
+        target "Число"
+        count 1
     SECTION_END DO
 
     SECTION_BEGIN GIVE
@@ -99,8 +102,9 @@ QUEST_BEGIN
     SECTION_END NEED
 
     SECTION_BEGIN DO
-        say "Поднимись на чердак."
-        say "Отнеси припасы."
+        action fight
+        target "Страж чердака"
+        count 3
     SECTION_END DO
 
     SECTION_BEGIN GIVE
@@ -127,8 +131,9 @@ QUEST_BEGIN
     SECTION_END NEED
 
     SECTION_BEGIN DO
-        say "Я загадал число."
-        say "Попробуй угадать его."
+        action guess
+        target "Число"
+        count 1
     SECTION_END DO
 
     SECTION_BEGIN GIVE
@@ -139,5 +144,36 @@ QUEST_BEGIN
     SECTION_END END
 
 QUEST_END
+
+SECTION_BEGIN MONSTERS
+    name "Гоблин"
+    health 30
+    attack 7
+    defense 2
+
+    name "Крыса"
+    health 10
+    attack 3
+    defense 0
+
+    name "Страж чердака"
+    health 50
+    attack 12
+    defense 5
+SECTION_END MONSTERS
+
+SECTION_BEGIN ITEMS
+    name "Железный меч"
+    price 20
+
+    name "Крысиная шкура"
+    price 10
+
+    name "Ключ"
+    price 5
+
+    name "Припасы"
+    price 15
+SECTION_END ITEMS
 
 FILE_END

@@ -29,6 +29,8 @@ typedef struct ast_quest {
 typedef struct ast_file {
     ast_quest *quests;
     ast_quest *quests_tail;
+    ast_section *monsters;
+    ast_section *items;
 } ast_file;
 
 ast_file *parser_parse(const char *text, int *errors);

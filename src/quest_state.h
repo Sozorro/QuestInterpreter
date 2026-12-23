@@ -46,6 +46,28 @@ typedef struct quest_requirement {
     struct quest_requirement *next;
 } quest_requirement;
 
+typedef struct quest_action_requirement {
+    quest_action_flags action;
+    char *target;
+    int count;
+    int progress;
+    struct quest_action_requirement *next;
+} quest_action_requirement;
+
+typedef struct quest_monster {
+    char *name;
+    int health;
+    int attack;
+    int defense;
+    struct quest_monster *next;
+} quest_monster;
+
+typedef struct quest_item {
+    char *name;
+    int price;
+    struct quest_item *next;
+} quest_item;
+
 typedef struct quest_progress {
     char *name;
     char *description;
@@ -56,12 +78,20 @@ typedef struct quest_progress {
     quest_reward reward;
     quest_requirement *requirements;
     quest_requirement *requirements_tail;
+    quest_action_requirement *action_requirements;
+    quest_action_requirement *action_requirements_tail;
     struct quest_progress *next;
     unsigned actions;
 } quest_progress;
 
 typedef struct {
     quest_progress *quests;
+
+    quest_monster *monsters;
+    quest_monster *monsters_tail;
+
+    quest_item *items;
+    quest_item *items_tail;
 } quest_list;
 
 void quest_list_init(quest_list *list);
@@ -69,9 +99,7 @@ void quest_list_free(quest_list *list);
 int quest_add(quest_list *list, const char *name, int target);
 int quest_set_repeatable(quest_progress *quest, int repeatable);
 quest_progress *quest_find(quest_list *list, const char *name);
-int quest_add_requirement(quest_progress *quest, quest_need_kind kind,
-                          quest_compare_kind compare, const char *item,
-                          int number, int line);
+int quest_add_requirement(quest_progress *quest, quest_need_kind kind, quest_compare_kind compare, const char *item, int number, int line);
 int quest_check_requirements(const quest_progress *quest, const game_state *game);
 int quest_start_checked(quest_list *list, const char *name, const game_state *game);
 int quest_start(quest_list *list, const char *name);
@@ -82,5 +110,10 @@ int quest_advance(quest_list *list, const char *name, int amount);
 int quest_complete(quest_list *list, const char *name);
 int quest_set_actions(quest_progress *quest, unsigned actions);
 int quest_set_description(quest_progress *quest, const char *description);
+int quest_add_action_requirement(quest_progress *quest, quest_action_flags action, const char *target, int count);
+int quest_add_monster(quest_list *list, const char *name, int health, int attack, int defense);
+int quest_add_item(quest_list *list, const char *name, int price);
+const quest_monster *quest_find_monster(const quest_list *list, const char *name);
+const quest_item *quest_find_item(const quest_list *list, const char *name);
 
 #endif

@@ -11,11 +11,16 @@ typedef struct {
 
 static parser_state ps;
 
-static const char *section_names[] = {
+static const char *quest_section_names[] = {
     "INFO", "NEED", "DO", "GIVE", "END"
 };
 
-#define SECTION_COUNT 5
+static const char *file_section_names[] = {
+    "MONSTERS", "ITEMS"
+};
+
+#define QUEST_SECTION_COUNT 5
+#define FILE_SECTION_COUNT 2
 
 static char *copy_text(const char *text) {
     size_t size = strlen(text) + 1;
@@ -86,9 +91,9 @@ static int expect_word(const char *word) {
     return 1;
 }
 
-static int section_id(const char *name) {
-    for (int i = 0; i < SECTION_COUNT; i++) {
-        if (strcmp(name, section_names[i]) == 0) {
+static int section_id(const char *name, const char *names[], int count) {
+    for (int i = 0; i < count; i++) {
+        if (strcmp(name, names[i]) == 0) {
             return i;
         }
     }
@@ -157,7 +162,7 @@ static void add_quest(ast_file *file, ast_quest *quest) {
 }
 
 
-static ast_section *parse_section(ast_quest *quest, int used[]) {
+static ast_section *parse_section(const char *names[], int count, int used[]) {
     int line = ps.current.line;
 
     if (!expect_word("SECTION_BEGIN")) {
@@ -171,7 +176,7 @@ static ast_section *parse_section(ast_quest *quest, int used[]) {
         return NULL;
     }
 
-    int id = section_id(ps.current.str);
+    int id = section_id(ps.current.str, names, count);
 
     if (id < 0) {
         parser_error(ps.current.line, "неизвестная секция");
@@ -272,8 +277,6 @@ static ast_section *parse_section(ast_quest *quest, int used[]) {
         return NULL;
     }
 
-    (void)quest;
-
     return section;
 }
 
@@ -292,7 +295,7 @@ static ast_quest *parse_quest(void) {
         return NULL;
     }
 
-    int used[SECTION_COUNT] = {0};
+    int used[QUEST_SECTION_COUNT] = {0};
     for (;;) {
         skip_eol();
         if (is_word("QUEST_END")) {
@@ -311,14 +314,14 @@ static ast_quest *parse_quest(void) {
             continue;
         }
 
-        ast_section *section = parse_section(quest, used);
+        ast_section *section = parse_section(quest_section_names, QUEST_SECTION_COUNT, used);
 
         if (section != NULL) {
             add_section(quest, section);
         }
     }
 
-    for (int i = 0; i < SECTION_COUNT; i++) {
+    for (int i = 0; i < QUEST_SECTION_COUNT; i++) {
         if (!used[i]) {
             parser_error(line, "в квесте отсутствует обязательная секция");
         }
@@ -345,6 +348,7 @@ ast_file *parser_parse(const char *text, int *errors) {
     }
 
     expect_line_end();
+    int file_sections_used[FILE_SECTION_COUNT] = {0};
     for (;;) {
         skip_eol();
         if (is_word("FILE_END")) {
@@ -357,6 +361,23 @@ ast_file *parser_parse(const char *text, int *errors) {
             break;
         }
         if (!is_word("QUEST_BEGIN")) {
+            if (is_word("SECTION_BEGIN")) {
+                ast_section *section = parse_section(
+                    file_section_names,
+                    FILE_SECTION_COUNT,
+                    file_sections_used
+                );
+
+                if (section != NULL) {
+                    if (strcmp(section->name, "MONSTERS") == 0) {
+                        file->monsters = section;
+                    } else if (strcmp(section->name, "ITEMS") == 0) {
+                        file->items = section;
+                    }
+                }
+
+                continue;
+            }
             parser_error(ps.current.line, "ожидался QUEST_BEGIN или FILE_END");
             recover_line();
             continue;
@@ -380,31 +401,42 @@ finish:
     return file;
 }
 
+static void free_section(ast_section *section) {
+    while (section != NULL) {
+        ast_section *next_section = section->next;
+        ast_token *item = section->tokens;
+
+        while (item != NULL) {
+            ast_token *next_item = item->next;
+            free(item->text);
+            free(item);
+            item = next_item;
+        }
+
+        free(section->name);
+        free(section);
+        section = next_section;
+    }
+}
 
 void parser_free(ast_file *file) {
     if (file == NULL) {
         return;
     }
+
     ast_quest *quest = file->quests;
+
     while (quest != NULL) {
         ast_quest *next_quest = quest->next;
-        ast_section *section = quest->sections;
 
-        while (section != NULL) {
-            ast_section *next_section = section->next;
-            ast_token *item = section->tokens;
-            while (item != NULL) {
-                ast_token *next_item = item->next;
-                free(item->text);
-                free(item);
-                item = next_item;
-            }
-            free(section->name);
-            free(section);
-            section = next_section;
-        }
+        free_section(quest->sections);
+
         free(quest);
         quest = next_quest;
     }
+
+    free_section(file->monsters);
+    free_section(file->items);
+
     free(file);
 }

@@ -388,7 +388,7 @@ static void quests_menu(quest_list *quests, game_state *game) {
                 break;
         }
 
-category_view:
+category_view:;
         int count = quest_menu_count_matching(quests, match, ctx);
 
         if (count == 0) {

@@ -257,10 +257,219 @@ static int parse_need_section(quest_progress *quest, const ast_section *section)
     return 1;
 }
 
+static int finish_do_requirement(quest_progress *quest, quest_action_flags action, const char *target, int count) {
+    if (action == QUEST_ACTION_NONE) return 1;
+    if (target == NULL) return 0;
+    return quest_add_action_requirement(quest, action, target, count);
+}
+
+static int parse_do_section(quest_progress *quest, const ast_section *section) {
+    if (quest == NULL || section == NULL) {
+        return 0;
+    }
+
+    quest_action_flags action = QUEST_ACTION_NONE;
+    const char *target = NULL;
+    int count = 1;
+    int has_count = 0;
+
+    const ast_token *token = section->tokens;
+
+    while (token != NULL) {
+        if (token->kind == TOK_EOL) {
+            token = token->next;
+            continue;
+        }
+
+        if (token->kind != TOK_IDENT || token->text == NULL ||
+            token->next == NULL ||
+            (token->next->next != NULL && token->next->next->kind != TOK_EOL)) {
+            return 0;
+        }
+
+        const ast_token *value = token->next;
+
+        if (strcasecmp(token->text, "action") == 0) {
+            if (!finish_do_requirement(quest, action, target, count)) {
+                return 0;
+            }
+
+            action = QUEST_ACTION_NONE;
+            target = NULL;
+            count = 1;
+            has_count = 0;
+
+            if (value->kind != TOK_IDENT || value->text == NULL) {
+                return 0;
+            }
+
+            if (strcasecmp(value->text, "fight") == 0) {
+                action = QUEST_ACTION_FIGHT;
+            } else if (strcasecmp(value->text, "search") == 0) {
+                action = QUEST_ACTION_SEARCH;
+            } else if (strcasecmp(value->text, "guess") == 0) {
+                action = QUEST_ACTION_GUESS;
+            } else {
+                return 0;
+            }
+        } else if (strcasecmp(token->text, "target") == 0) {
+            if (action == QUEST_ACTION_NONE || target != NULL ||
+                value->kind != TOK_STR || value->text == NULL ||
+                value->text[0] == '\0') {
+                return 0;
+            }
+
+            target = value->text;
+        } else if (strcasecmp(token->text, "count") == 0) {
+            if (action == QUEST_ACTION_NONE || has_count ||
+                value->kind != TOK_INT || value->text == NULL) {
+                return 0;
+            }
+
+            char *end = NULL;
+            long parsed = strtol(value->text, &end, 10);
+
+            if (end == value->text || *end != '\0' ||
+                parsed < 1 || parsed > INT_MAX) {
+                return 0;
+            }
+
+            count = (int)parsed;
+            has_count = 1;
+        } else {
+            return 0;
+        }
+
+        token = value->next;
+        if (token != NULL && token->kind == TOK_EOL) {
+            token = token->next;
+        }
+    }
+
+    return finish_do_requirement(quest, action, target, count);
+}
+
+static int finish_catalog_entry(quest_list *list, int monsters,
+                                const char *name, const int values[],
+                                const int seen[]) {
+    if (name == NULL) {
+        return 1;
+    }
+
+    if (monsters) {
+        if (!seen[0] || !seen[1] || !seen[2]) {
+            return 0;
+        }
+
+        return quest_add_monster(
+            list, name, values[0], values[1], values[2]
+        );
+    }
+
+    if (!seen[0]) {
+        return 0;
+    }
+
+    return quest_add_item(list, name, values[0]);
+}
+
+static int parse_catalog_section(quest_list *list, const ast_section *section, int monsters) {
+    if (list == NULL) {
+        return 0;
+    }
+
+    if (section == NULL) {
+        return 1;
+    }
+
+    const char *name = NULL;
+    int values[3] = {0};
+    int seen[3] = {0};
+
+    const ast_token *token = section->tokens;
+
+    while (token != NULL) {
+        if (token->kind == TOK_EOL) {
+            token = token->next;
+            continue;
+        }
+
+        if (token->kind != TOK_IDENT || token->text == NULL ||
+            token->next == NULL) {
+            return 0;
+        }
+
+        const ast_token *value = token->next;
+
+        if (value->next != NULL && value->next->kind != TOK_EOL) {
+            return 0;
+        }
+
+        if (strcasecmp(token->text, "name") == 0) {
+            if (value->kind != TOK_STR || value->text == NULL ||
+                value->text[0] == '\0') {
+                return 0;
+            }
+
+            if (!finish_catalog_entry(
+                    list, monsters, name, values, seen)) {
+                return 0;
+            }
+
+            name = value->text;
+            values[0] = values[1] = values[2] = 0;
+            seen[0] = seen[1] = seen[2] = 0;
+        } else {
+            int field = -1;
+
+            if (monsters) {
+                if (strcasecmp(token->text, "health") == 0) {
+                    field = 0;
+                } else if (strcasecmp(token->text, "attack") == 0) {
+                    field = 1;
+                } else if (strcasecmp(token->text, "defense") == 0) {
+                    field = 2;
+                }
+            } else if (strcasecmp(token->text, "price") == 0) {
+                field = 0;
+            }
+
+            if (name == NULL || field < 0 || seen[field] ||
+                value->kind != TOK_INT || value->text == NULL) {
+                return 0;
+            }
+
+            char *end = NULL;
+            long parsed = strtol(value->text, &end, 10);
+
+            if (end == value->text || *end != '\0' ||
+                parsed < 0 || parsed > INT_MAX) {
+                return 0;
+            }
+
+            values[field] = (int)parsed;
+            seen[field] = 1;
+        }
+
+        token = value->next;
+
+        if (token != NULL && token->kind == TOK_EOL) {
+            token = token->next;
+        }
+    }
+
+    return finish_catalog_entry(list, monsters, name, values, seen);
+}
+
 int quest_load_from_ast(quest_list *list, const ast_file *file) {
     if (list == NULL || file == NULL) {
         return -1;
     }
+
+    if (!parse_catalog_section(list, file->monsters, 1) ||
+        !parse_catalog_section(list, file->items, 0)) {
+        return -1;
+    }           
 
     int count = 0;
 
@@ -268,6 +477,7 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
         const ast_section *info = find_section(quest, "INFO");
         const ast_section *need = find_section(quest, "NEED");
         const ast_section *give = find_section(quest, "GIVE");
+        const ast_section *do_section = find_section(quest, "DO");
         const char *name = read_quest_name(info);
         const char *description = read_quest_description(info);
         int target = read_quest_target(info);
@@ -298,6 +508,7 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
             !quest_set_actions(loaded, actions) ||
             !quest_set_description(loaded, description) ||
             !parse_need_section(loaded, need) ||
+            !parse_do_section(loaded, do_section) ||
             !quest_reward_parse(&loaded->reward, give, &errors) ||
             errors != 0) {
             return -1;

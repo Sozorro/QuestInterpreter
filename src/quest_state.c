@@ -29,9 +29,36 @@ static void free_requirements(quest_requirement *requirement) {
     }
 }
 
+static void free_action_requirements(quest_action_requirement *requirement) {
+    while (requirement != NULL) {
+        quest_action_requirement *next = requirement->next;
+        free(requirement->target);
+        free(requirement);
+        requirement = next;
+    }
+}
+
 void quest_list_init(quest_list *list) {
     if (list != NULL) {
-        list->quests = NULL;
+        memset(list, 0, sizeof(*list));
+    }
+}
+
+static void free_monsters(quest_monster *monster) {
+    while (monster != NULL) {
+        quest_monster *next = monster->next;
+        free(monster->name);
+        free(monster);
+        monster = next;
+    }
+}
+
+static void free_items(quest_item *item) {
+    while (item != NULL) {
+        quest_item *next = item->next;
+        free(item->name);
+        free(item);
+        item = next;
     }
 }
 
@@ -47,10 +74,19 @@ void quest_list_free(quest_list *list) {
         free(quest->name);
         quest_reward_free(&quest->reward);
         free_requirements(quest->requirements);
+        free_action_requirements(quest->action_requirements);
         free(quest->description);
         free(quest);
         quest = next;
     }
+
+    free_monsters(list->monsters);
+    free_items(list->items);
+
+    list->monsters = NULL;
+    list->monsters_tail = NULL;
+    list->items = NULL;
+    list->items_tail = NULL;
 
     list->quests = NULL;
 }
@@ -135,9 +171,7 @@ int quest_set_repeatable(quest_progress *quest, int repeatable) {
     return 1;
 }
 
-int quest_add_requirement(quest_progress *quest, quest_need_kind kind,
-                          quest_compare_kind compare, const char *item,
-                          int number, int line) {
+int quest_add_requirement(quest_progress *quest, quest_need_kind kind, quest_compare_kind compare, const char *item, int number, int line) {
     if (quest == NULL || number < 0 || line < 0 ||
         kind < QUEST_NEED_LEVEL || kind > QUEST_NEED_ITEM ||
         compare < QUEST_COMPARE_GREATER_EQUAL ||
@@ -174,6 +208,135 @@ int quest_add_requirement(quest_progress *quest, quest_need_kind kind,
 
     quest->requirements_tail = requirement;
     return 1;
+}
+
+int quest_add_action_requirement(quest_progress *quest, quest_action_flags action, const char *target, int count) {
+    if (quest == NULL || target == NULL || target[0] == '\0' ||
+        count < 1 ||
+        (action != QUEST_ACTION_FIGHT &&
+         action != QUEST_ACTION_SEARCH &&
+         action != QUEST_ACTION_GUESS)) {
+        return 0;
+    }
+
+    quest_action_requirement *requirement =
+        calloc(1, sizeof(*requirement));
+
+    if (requirement == NULL) {
+        return 0;
+    }
+
+    requirement->target = copy_text(target);
+
+    if (requirement->target == NULL) {
+        free(requirement);
+        return 0;
+    }
+
+    requirement->action = action;
+    requirement->count = count;
+    requirement->progress = 0;
+
+    if (quest->action_requirements_tail == NULL) {
+        quest->action_requirements = requirement;
+    } else {
+        quest->action_requirements_tail->next = requirement;
+    }
+
+    quest->action_requirements_tail = requirement;
+
+    return 1;
+}
+
+int quest_add_monster(quest_list *list, const char *name, int health, int attack, int defense) {
+    if (list == NULL || name == NULL || name[0] == '\0' ||
+        health < 0 || attack < 0 || defense < 0 ||
+        quest_find_monster(list, name) != NULL) {
+        return 0;
+    }
+
+    quest_monster *monster = calloc(1, sizeof(*monster));
+    if (monster == NULL) {
+        return 0;
+    }
+
+    monster->name = copy_text(name);
+    if (monster->name == NULL) {
+        free(monster);
+        return 0;
+    }
+
+    monster->health = health;
+    monster->attack = attack;
+    monster->defense = defense;
+
+    if (list->monsters_tail == NULL) {
+        list->monsters = monster;
+    } else {
+        list->monsters_tail->next = monster;
+    }
+
+    list->monsters_tail = monster;
+    return 1;
+}
+
+int quest_add_item(quest_list *list, const char *name, int price) {
+    if (list == NULL || name == NULL || name[0] == '\0' ||
+        price < 0 || quest_find_item(list, name) != NULL) {
+        return 0;
+    }
+
+    quest_item *item = calloc(1, sizeof(*item));
+    if (item == NULL) {
+        return 0;
+    }
+
+    item->name = copy_text(name);
+    if (item->name == NULL) {
+        free(item);
+        return 0;
+    }
+
+    item->price = price;
+
+    if (list->items_tail == NULL) {
+        list->items = item;
+    } else {
+        list->items_tail->next = item;
+    }
+
+    list->items_tail = item;
+    return 1;
+}
+
+const quest_monster *quest_find_monster(const quest_list *list, const char *name) {
+    if (list == NULL || name == NULL) {
+        return NULL;
+    }
+
+    for (const quest_monster *monster = list->monsters;
+         monster != NULL; monster = monster->next) {
+        if (strcasecmp(monster->name, name) == 0) {
+            return monster;
+        }
+    }
+
+    return NULL;
+}
+
+const quest_item *quest_find_item(const quest_list *list, const char *name) {
+    if (list == NULL || name == NULL) {
+        return NULL;
+    }
+
+    for (const quest_item *item = list->items;
+         item != NULL; item = item->next) {
+        if (strcasecmp(item->name, name) == 0) {
+            return item;
+        }
+    }
+
+    return NULL;
 }
 
 static int compare_requirement(int value, quest_compare_kind compare, int number) {
