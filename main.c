@@ -4,6 +4,7 @@
 #include <string.h>
 #include <strings.h>
 #include <limits.h>
+#include <time.h>
 
 #include "scan.h"
 #include "parser.h"
@@ -29,6 +30,57 @@ static int read_line(void *context, char *buffer, size_t size) {
 
     buffer[strcspn(buffer, "\r\n")] = '\0';
     return 1;
+}
+
+static game_input_result read_game_choice(void *context, const char *prompt, int *choice) {
+    char input[NAME_SIZE];
+    char *end;
+    long value;
+
+    if (choice == NULL) {
+        return GAME_INPUT_INVALID;
+    }
+
+    printf("%s", prompt);
+
+    if (!read_line(context, input, sizeof(input))) {
+        return GAME_INPUT_EOF;
+    }
+
+    char *start = input;
+
+    while (*start == ' ' || *start == '\t') {
+        start++;
+    }
+
+    end = start + strlen(start);
+
+    while (end > start && (end[-1] == ' ' || end[-1] == '\t')) {
+        end--;
+    }
+
+    *end = '\0';
+
+    if (strcasecmp(start, "e") == 0 ||
+        strcasecmp(start, "exit") == 0) {
+        return GAME_INPUT_EXIT;
+    }
+
+    if (*start == '\0') {
+        printf("Некорректный ввод.\n");
+        return GAME_INPUT_INVALID;
+    }
+
+    value = strtol(start, &end, 10);
+
+    if (end == start || *end != '\0' ||
+        value < INT_MIN || value > INT_MAX) {
+        printf("Введите целое число.\n");
+        return GAME_INPUT_INVALID;
+    }
+
+    *choice = (int)value;
+    return GAME_INPUT_VALUE;
 }
 
 static int read_number(const char *prompt, int *number) {
@@ -216,6 +268,14 @@ static int match_status(const quest_progress *quest, const void *ctx) {
     return quest->status == *(const quest_status *)ctx;
 }
 
+static int match_available(const quest_progress *quest, const void *ctx) {
+    const game_state *game = ctx;
+
+    return quest != NULL && game != NULL &&
+           quest->status == QUEST_AVAILABLE &&
+           quest_check_requirements(quest, game);
+}
+
 static int match_any(const quest_progress *quest, const void *ctx) { 
     (void)ctx; 
     return quest != NULL; 
@@ -306,9 +366,8 @@ static void quests_menu(quest_list *quests, game_state *game) {
                 break;
 
             case 2:
-                match = match_status;
-                status = QUEST_AVAILABLE;
-                ctx = &status;
+                match = match_available;
+                ctx = game;
                 break;
 
             case 3:
@@ -329,10 +388,15 @@ static void quests_menu(quest_list *quests, game_state *game) {
                 break;
         }
 
+category_view:
         int count = quest_menu_count_matching(quests, match, ctx);
 
         if (count == 0) {
-            printf("Квестов в этой категории нет.\n");
+            printf("\nКвестов в этой категории нет.\n");
+
+            if (!wait_enter()) {
+                return;
+            }
             continue;
         }
 
@@ -358,7 +422,10 @@ static void quests_menu(quest_list *quests, game_state *game) {
         quest_menu_print_details(stdout, quest, game);
 
         if (choice == 4) {
-            printf("0. Назад к категориям\n");
+            //printf("0. Назад к категориям\n");
+            if (!wait_enter()) {
+                return;
+            }
             continue;
         }
 
@@ -413,7 +480,7 @@ static void quests_menu(quest_list *quests, game_state *game) {
             case 1:
                 if (quest->status == QUEST_AVAILABLE && action == 1) {
                     if (quest_start_checked(quests, quest->name, game)) {
-                        printf("Квест начат.\n");
+                        printf("\nКвест начат.\n");
                     } else {
                         printf("Не удалось начать квест. Проверьте доступность и требования.\n");
                     }
@@ -442,9 +509,9 @@ static void quests_menu(quest_list *quests, game_state *game) {
 
             case 2:
                 if (action == 1 && quest_start_checked(quests, quest->name, game)) {
-                    printf("Квест начат.\n");
+                    printf("\nКвест начат.\n");
                 } else {
-                    printf("Не удалось начать квест. Проверьте доступность и требования.\n");
+                    printf("\nНе удалось начать квест. Проверьте доступность и требования.\n");
                 }
                 break;
 
@@ -478,6 +545,8 @@ static void quests_menu(quest_list *quests, game_state *game) {
         if (!wait_enter()) { 
             return; 
         }
+        printf(CLEAR_SCREEN);
+        goto category_view;
     }
 }
 
@@ -559,7 +628,7 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
                     break;
                 }
 
-                if (game_guess(actions, 7)) {
+                if (game_guess(actions, rand() % 10 + 1)) {
                     printf("Попытка завершена.\n");
                 } else {
                     printf("Попытка прервана или недоступна.\n");
@@ -607,6 +676,9 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
 
             case 3:
                 game_actions_print(stdout, actions);
+                if (!wait_enter()) {
+                    return;
+                }
                 break;
 
             case 4:
@@ -626,9 +698,9 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
                 break;
         }
         
-        if (!wait_enter()) {
-            return;
-        }
+        //if (!wait_enter()) {
+        //    return;
+        //}
     }
 }
 
@@ -726,12 +798,11 @@ static int game_menu(const char *filename) {
         }
     }
 
-    game_actions_init(&actions, &game, &quests, read_line, stdin);
+    game_actions_init(&actions, &game, &quests, read_game_choice, stdin);
+    srand((unsigned)time(NULL));
 
     printf("\nИгра запущена!\n");
     printf("Введите MENU для открытия меню или HELP для справки.\n");
-
-    int kostil = 0;
 
     for (;;) {
 

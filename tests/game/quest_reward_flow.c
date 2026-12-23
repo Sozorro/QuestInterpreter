@@ -1,3 +1,4 @@
+
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -7,21 +8,12 @@
 #include "game_actions.h"
 #include "quest_state.h"
 
-typedef struct {
-    const char **lines;
-    int position;
-} test_input;
+static game_input_result read_test_choice(void *context, const char *prompt, int *value) {
+    (void)context;
+    (void)prompt;
+    (void)value;
 
-static int read_test_line(void *context, char *buffer, size_t size) {
-    test_input *input = context;
-
-    if (input->lines[input->position] == NULL) {
-        return 0;
-    }
-
-    snprintf(buffer, size, "%s\n", input->lines[input->position]);
-    input->position++;
-    return 1;
+    return GAME_INPUT_EOF;
 }
 
 int main(void) {
@@ -53,10 +45,7 @@ int main(void) {
     assert(quest_start(&quests, "Крысы"));
     assert(quest_advance(&quests, "Крысы", 2));
 
-    const char *lines[] = {NULL};
-    test_input input = {lines, 0};
-
-    game_actions_init(&actions, &game, &quests, read_test_line, &input);
+    game_actions_init(&actions, &game, &quests, read_test_choice, NULL);
 
     assert(game_complete_reward(&actions, "Крысы"));
     assert(quest->status == QUEST_COMPLETED);

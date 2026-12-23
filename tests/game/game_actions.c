@@ -1,3 +1,4 @@
+
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,16 +11,34 @@ typedef struct {
     int index;
 } input_data;
 
-static int test_read_line(void *context, char *buffer, size_t size) {
+static game_input_result test_read_choice(void *context, const char *prompt, int *value) {
     input_data *input = context;
+    const char *line;
+    char *end;
+    long parsed;
 
-    if (input->lines[input->index] == NULL) {
-        return 0;
+    (void)prompt;
+
+    if (input == NULL || value == NULL ||
+        input->lines == NULL ||
+        input->lines[input->index] == NULL) {
+        return GAME_INPUT_EOF;
     }
 
-    snprintf(buffer, size, "%s", input->lines[input->index]);
-    input->index++;
-    return 1;
+    line = input->lines[input->index++];
+
+    if (strcmp(line, "e") == 0 || strcmp(line, "exit") == 0) {
+        return GAME_INPUT_EXIT;
+    }
+
+    parsed = strtol(line, &end, 10);
+
+    if (end == line || *end != '\0') {
+        return GAME_INPUT_INVALID;
+    }
+
+    *value = (int)parsed;
+    return GAME_INPUT_VALUE;
 }
 
 static int add_reward_item(quest_reward *reward, const char *name, int count) {
@@ -54,48 +73,87 @@ int main(void) {
     quest_list quests;
     game_actions actions;
     quest_progress *quest;
-    const char *fight_lines[] = {"1", "1", NULL};
-    const char *guess_lines[] = {"7", NULL};
-    const char *search_lines[] = {"1", "0", NULL};
     input_data input;
+
+    const char *fight_lines[] = {
+        "1", "1", "exit", NULL
+    };
+
+    const char *guess_lines[] = {
+        "0", "6", "2", "5", NULL
+    };
+
+    const char *guess_exit_lines[] = {
+        "e", NULL
+    };
+
+    const char *search_lines[] = {
+        "1", "0", NULL
+    };
 
     game_init(&game);
     quest_list_init(&quests);
 
+    game_actions_init(&actions, &game, &quests, test_read_choice, &input);
+
+    /* Несколько побед подряд, затем выход из режима боя. */
     assert(quest_add(&quests, "Крысы", 2));
+
     quest = quest_find(&quests, "Крысы");
     quest->reward.experience = 100;
+
     assert(quest_set_actions(quest, QUEST_ACTION_FIGHT));
     assert(quest_start(&quests, "Крысы"));
 
     input.lines = fight_lines;
     input.index = 0;
 
-    game_actions_init(&actions, &game, &quests, test_read_line, &input);
-
     assert(game_fight(&actions, "Крыса", 2, 0));
+
     assert(quest->progress == 2);
     assert(quest->status == QUEST_COMPLETED);
     assert(game.experience == 0);
     assert(game.level == 2);
 
     assert(quest_add(&quests, "Число", 1));
+
     quest = quest_find(&quests, "Число");
     quest->reward.experience = 50;
+
     assert(quest_set_actions(quest, QUEST_ACTION_GUESS));
     assert(quest_start(&quests, "Число"));
 
     input.lines = guess_lines;
     input.index = 0;
 
-    assert(game_guess(&actions, 7));
+    assert(game_guess(&actions, 5));
+
     assert(quest->progress == 1);
     assert(quest->status == QUEST_COMPLETED);
     assert(game.experience == 50);
 
+    /* Выход из угадывания не должен засчитывать прогресс. */
+    assert(quest_add(&quests, "Отмена", 1));
+
+    quest = quest_find(&quests, "Отмена");
+
+    assert(quest_set_actions(quest, QUEST_ACTION_GUESS));
+    assert(quest_start(&quests, "Отмена"));
+
+    input.lines = guess_exit_lines;
+    input.index = 0;
+
+    assert(game_guess(&actions, 3));
+
+    assert(quest->progress == 0);
+    assert(quest->status == QUEST_ACTIVE);
+
+    /* Проверка поиска предметов и награды. */
     assert(quest_add(&quests, "Поиск", 1));
+
     quest = quest_find(&quests, "Поиск");
     quest->reward.experience = 50;
+
     assert(add_reward_item(&quest->reward, "Награда", 1));
     assert(quest_set_actions(quest, QUEST_ACTION_SEARCH));
     assert(quest_start(&quests, "Поиск"));
@@ -104,6 +162,7 @@ int main(void) {
     input.index = 0;
 
     assert(game_search(&actions, "Ключ", 2));
+
     assert(game_get_item(&game, "Ключ") == 1);
     assert(quest->progress == 1);
     assert(quest->status == QUEST_COMPLETED);

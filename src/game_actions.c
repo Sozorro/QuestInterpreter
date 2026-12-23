@@ -5,59 +5,21 @@
 
 #include "game_actions.h"
 
-static int read_number(game_actions *actions, const char *prompt, int *number) {
-    char buffer[128];
-
-    if (actions == NULL || actions->read_line == NULL || number == NULL) {
-        return 0;
+static game_input_result read_choice(game_actions *actions, const char *prompt, int *choice) {
+    if (actions == NULL || actions->read_choice == NULL || choice == NULL) {
+        return GAME_INPUT_EOF;
     }
-
-    if (prompt != NULL) {
-        printf("%s", prompt);
-    }
-
-    if (!actions->read_line(actions->context, buffer, sizeof(buffer))) {
-        return 0;
-    }
-
-    char *start = buffer;
-
-    while (*start == ' ' || *start == '\t') {
-        start++;
-    }
-
-    if (*start == '\0' || *start == '\n') {
-        return 0;
-    }
-
-    char *end = NULL;
-    long value = strtol(start, &end, 10);
-
-    if (end == start || value < 0 || value > INT_MAX) {
-        return 0;
-    }
-
-    while (*end == ' ' || *end == '\t' || *end == '\n' || *end == '\r') {
-        end++;
-    }
-
-    if (*end != '\0') {
-        return 0;
-    }
-
-    *number = (int)value;
-    return 1;
+    return actions->read_choice(actions->context, prompt, choice);
 }
 
-void game_actions_init(game_actions *actions, game_state *game, quest_list *quests,
-                       game_read_line read_line, void *context) {
+void game_actions_init(game_actions *actions, game_state *game, quest_list *quests, game_read_choice read_choice_callback, void *context) {
     if (actions == NULL) {
         return;
     }
 
     actions->game = game;
     actions->quests = quests;
-    actions->read_line = read_line;
+    actions->read_choice = read_choice_callback;
     actions->context = context;
 }
 
@@ -127,51 +89,68 @@ static void advance_matching_quests(game_actions *actions, unsigned action_flag)
 
 int game_fight(game_actions *actions, const char *enemy_name,
                int target, int enemy_attack) {
+
     if (actions == NULL || actions->game == NULL ||
-        enemy_name == NULL || target < 1 || enemy_attack < 0 ||
-        actions->game->health <= 0 || actions->game->attack < 0) {
+        actions->read_choice == NULL ||
+        enemy_name == NULL || target < 1 ||
+        enemy_attack < 0 ||
+        actions->game->health <= 0 ||
+        actions->game->attack < 0) {
         return 0;
     }
 
-    int remaining = target;
+    (void)target;
 
-    while (remaining > 0) {
+    for (;;) {
         int choice = 0;
+
         char prompt[256];
 
         snprintf(prompt, sizeof(prompt),
-                 "Враг: %s. Введите 1 для атаки или 0 для отступления:\n",
+                 "\nВраг: %s.\n"
+                 "1 — атаковать\n"
+                 "0 — отступить\n"
+                 "e/exit — закончить сражения\n"
+                 "Выбор: ",
                  enemy_name);
 
-        if (!read_number(actions, prompt, &choice) || choice > 1) {
-            return 0;
-        }
+        game_input_result result = read_choice(actions, prompt, &choice);
 
-        if (choice == 0) {
-            printf("Вы отступили.\n");
+        if (result == GAME_INPUT_EXIT || result == GAME_INPUT_EOF) {
             return 1;
         }
 
+        if (result == GAME_INPUT_INVALID || choice < 0 || choice > 1) {
+            printf("Некорректный выбор. Введите 1 или 0.\n");
+            continue;
+        }
+
+        if (choice == 0) {
+            printf("Вы отступили от текущего врага.\n");
+            continue;
+        }
+
         if (actions->game->attack > enemy_attack) {
-                printf("Победа!\n");
+            printf("Победа! Враг побежден!\n");
+
             advance_matching_quests(actions, QUEST_ACTION_FIGHT);
         } else {
             if (!damage_player(actions->game, enemy_attack)) {
                 return 0;
             }
 
-            printf("Враг оказался сильнее. Бой проигран.\n");
-            return 1;
+            printf("Враг оказался сильнее. Вы проиграли бой.\n");
+
+            if (actions->game->health <= 0) {
+                return 1;
+            }
         }
-
-        remaining--;
     }
-
-    return 1;
 }
 
 int game_search(game_actions *actions, const char *item_name, int target) {
-    if (actions == NULL || actions->game == NULL || item_name == NULL ||
+    if (actions == NULL || actions->game == NULL || 
+        actions->read_choice == NULL || item_name == NULL ||
         item_name[0] == '\0' || target < 1) {
         return 0;
     }
@@ -179,8 +158,19 @@ int game_search(game_actions *actions, const char *item_name, int target) {
     for (int attempt = 0; attempt < target; attempt++) {
         int found = 0;
 
-        if (!read_number(actions, "Введите 1, если нашли, или 0, если нет:\n", &found) || found > 1) {
-            return 0;
+        game_input_result result = read_choice(
+            actions,
+            "Введите 1, если нашли, или 0, если нет:\n",
+            &found
+        );
+
+        if (result == GAME_INPUT_EXIT || result == GAME_INPUT_EOF) {
+            return 1;
+        }
+
+        if (result == GAME_INPUT_INVALID || found < 0 || found > 1) {
+            printf("Некорректный выбор. Введите 1 или 0.\n");
+            continue;
         }
 
         if (found == 0) {
@@ -200,24 +190,41 @@ int game_search(game_actions *actions, const char *item_name, int target) {
 }
 
 int game_guess(game_actions *actions, int answer) {
-    int guess = 0;
-
-    if (actions == NULL || answer < 0 || actions->quests == NULL) {
+    if (actions == NULL || actions->game == NULL ||
+        actions->quests == NULL || actions->read_choice == NULL ||
+        answer < 1 || answer > 5) {
         return 0;
     }
 
-    if (!read_number(actions, "Угадайте число:\n", &guess)) {
-        return 0;
-    }
+    for (;;) {
+        int guess = 0;
 
-    if (guess != answer) {
-        printf("Неверно.\n");
+        game_input_result result = read_choice(
+            actions,
+            "Угадайте число от 1 до 10 (e/exit — выход):\n",
+            &guess
+        );
+
+        if (result == GAME_INPUT_EXIT || result == GAME_INPUT_EOF) {
+            return 1;
+        }
+
+        if (result == GAME_INPUT_INVALID || guess < 1 || guess > 10) {
+            printf("Введите число от 1 до 10 или e/exit.\n");
+            continue;
+        }
+
+        if (guess != answer) {
+            printf("Неверно! Попробуйте ещё раз.\n");
+            continue;
+        }
+
+        printf("Правильно! Вы угадали число!\n");
+
+        advance_matching_quests(actions, QUEST_ACTION_GUESS);
+
         return 1;
     }
-
-    printf("Верно!\n");
-    advance_matching_quests(actions, QUEST_ACTION_GUESS);
-    return 1;
 }
 
 static int add_experience(game_state *game, int experience) {

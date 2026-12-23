@@ -208,6 +208,8 @@ void quest_menu_print_indexed(FILE *output, const quest_list *list, quest_match_
     if (output == NULL || list == NULL || match == NULL) {
         return;
     }
+    
+    printf("\n");
 
     for (const quest_progress *quest = list->quests; quest != NULL; quest = quest->next) {
         if (match(quest, ctx)) {

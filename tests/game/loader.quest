@@ -113,4 +113,31 @@ QUEST_BEGIN
 
 QUEST_END
 
+QUEST_BEGIN
+
+    SECTION_BEGIN INFO
+        "В добрый путь"          // название квеста
+        "Угадай число от 1 до 10."
+        target 1
+        action guess           // тип действия: угадывание числа
+    SECTION_END INFO
+
+    SECTION_BEGIN NEED
+        level >= 3
+    SECTION_END NEED
+
+    SECTION_BEGIN DO
+        say "Я загадал число."
+        say "Попробуй угадать его."
+    SECTION_END DO
+
+    SECTION_BEGIN GIVE
+        experience 30
+    SECTION_END GIVE
+
+    SECTION_BEGIN END
+    SECTION_END END
+
+QUEST_END
+
 FILE_END
