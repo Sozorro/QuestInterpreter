@@ -1,4 +1,3 @@
-
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -76,7 +75,7 @@ int main(void) {
     input_data input;
 
     const char *fight_lines[] = {
-        "1", "1", "exit", NULL
+        "1", "1", "1", "1", NULL
     };
 
     const char *guess_lines[] = {
@@ -94,33 +93,45 @@ int main(void) {
     game_init(&game);
     quest_list_init(&quests);
 
+    game.attack = 10;
+    game.defense = 0;
+
     game_actions_init(&actions, &game, &quests, test_read_choice, &input);
 
-    /* Несколько побед подряд, затем выход из режима боя. */
+    /* Два настоящих боя с монстром из каталога. */
+    assert(quest_add_monster(&quests, "Крыса", 20, 1, 0));
     assert(quest_add(&quests, "Крысы", 2));
 
     quest = quest_find(&quests, "Крысы");
     quest->reward.experience = 100;
 
-    assert(quest_set_actions(quest, QUEST_ACTION_FIGHT));
+    assert(quest_add_action_requirement(quest, QUEST_ACTION_FIGHT, "Крыса", 2));
     assert(quest_start(&quests, "Крысы"));
 
     input.lines = fight_lines;
     input.index = 0;
 
-    assert(game_fight(&actions, "Крыса", 2, 0));
+    assert(game_fight(&actions, "Крыса"));
+    assert(quest->progress == 1);
+    assert(quest->status == QUEST_ACTIVE);
+
+    assert(game_fight(&actions, "Крыса"));
 
     assert(quest->progress == 2);
     assert(quest->status == QUEST_COMPLETED);
     assert(game.experience == 0);
     assert(game.level == 2);
 
+    /* Несуществующий монстр не должен запускать бой. */
+    assert(!game_fight(&actions, "Дракон"));
+
+    /* Угадывание засчитывается только для заданного ответа. */
     assert(quest_add(&quests, "Число", 1));
 
     quest = quest_find(&quests, "Число");
     quest->reward.experience = 50;
 
-    assert(quest_set_actions(quest, QUEST_ACTION_GUESS));
+    assert(quest_add_action_requirement(quest, QUEST_ACTION_GUESS, "5", 1));
     assert(quest_start(&quests, "Число"));
 
     input.lines = guess_lines;
@@ -137,7 +148,7 @@ int main(void) {
 
     quest = quest_find(&quests, "Отмена");
 
-    assert(quest_set_actions(quest, QUEST_ACTION_GUESS));
+    assert(quest_add_action_requirement(quest, QUEST_ACTION_GUESS, "3", 1));
     assert(quest_start(&quests, "Отмена"));
 
     input.lines = guess_exit_lines;
@@ -155,7 +166,7 @@ int main(void) {
     quest->reward.experience = 50;
 
     assert(add_reward_item(&quest->reward, "Награда", 1));
-    assert(quest_set_actions(quest, QUEST_ACTION_SEARCH));
+    assert(quest_add_action_requirement(quest, QUEST_ACTION_SEARCH, "Ключ", 1));
     assert(quest_start(&quests, "Поиск"));
 
     input.lines = search_lines;

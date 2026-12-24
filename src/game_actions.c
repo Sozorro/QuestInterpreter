@@ -52,71 +52,72 @@ static int damage_player(game_state *game, int enemy_attack) {
     return 1;
 }
 
-static void advance_matching_quests(game_actions *actions, unsigned action_flag) {
-    if (actions == NULL || actions->quests == NULL) {
+static void advance_matching_quests(game_actions *actions, quest_action_flags action, const char *target) {
+    if (actions == NULL || actions->quests == NULL || target == NULL || target[0] == '\0') {
         return;
     }
 
-    for (quest_progress *quest = actions->quests->quests;
-         quest != NULL; quest = quest->next) {
+    for (quest_progress *quest = actions->quests->quests; quest != NULL; quest = quest->next) {
         if (quest->status != QUEST_ACTIVE) {
             continue;
         }
 
-        if ((quest->actions & action_flag) == 0) {
+        if (!quest_advance_action(actions->quests, quest->name, action, target)) {
             continue;
         }
 
-        if (quest->progress >= quest->target) {
-            continue;
-        }
-
-        if (!quest_advance(actions->quests, quest->name, 1)) {
-            continue;
-        }
-
-        printf("Прогресс квеста «%s»: %d/%d\n",
-               quest->name, quest->progress, quest->target);
+        printf("Прогресс квеста «%s»: %d/%d\n",  quest->name, quest->progress, quest->target);
 
         if (quest->progress >= quest->target) {
             if (!game_complete_reward(actions, quest->name)) {
-                printf("Не удалось выдать награду за квест «%s».\n",
-                       quest->name);
+                printf("Не удалось выдать награду за квест «%s».\n", quest->name);
             }
         }
     }
 }
 
-int game_fight(game_actions *actions, const char *enemy_name,
-               int target, int enemy_attack) {
-
+int game_fight(game_actions *actions, const char *enemy_name) {
     if (actions == NULL || actions->game == NULL ||
-        actions->read_choice == NULL ||
-        enemy_name == NULL || target < 1 ||
-        enemy_attack < 0 ||
+        actions->quests == NULL || actions->read_choice == NULL ||
+        enemy_name == NULL || enemy_name[0] == '\0' ||
         actions->game->health <= 0 ||
         actions->game->attack < 0) {
         return 0;
     }
 
-    (void)target;
+    const quest_monster *monster = quest_find_monster(actions->quests, enemy_name);
+
+    if (monster == NULL || monster->health <= 0 ||
+        monster->attack < 0 || monster->defense < 0) {
+        printf("Монстр «%s» отсутствует в каталоге или имеет некорректные характеристики.\n", enemy_name);
+        return 0;
+    }
+
+    int enemy_health = monster->health;
+
+    printf("\nНачался бой с монстром «%s»!\n", monster->name);
+    printf("Ваше здоровье: %d/%d\n",
+           actions->game->health, actions->game->max_health);
+    printf("Здоровье монстра: %d\n", enemy_health);
 
     for (;;) {
         int choice = 0;
-
         char prompt[256];
 
         snprintf(prompt, sizeof(prompt),
-                 "\nВраг: %s.\n"
+                 "\n%s — здоровье: %d\n"
+                 "Ваше здоровье: %d/%d\n"
                  "1 — атаковать\n"
                  "0 — отступить\n"
-                 "e/exit — закончить сражения\n"
+                 "e/exit — закончить сражение\n"
                  "Выбор: ",
-                 enemy_name);
+                 monster->name, enemy_health,
+                 actions->game->health, actions->game->max_health);
 
         game_input_result result = read_choice(actions, prompt, &choice);
 
         if (result == GAME_INPUT_EXIT || result == GAME_INPUT_EOF) {
+            printf("Сражение прервано.\n");
             return 1;
         }
 
@@ -126,24 +127,37 @@ int game_fight(game_actions *actions, const char *enemy_name,
         }
 
         if (choice == 0) {
-            printf("Вы отступили от текущего врага.\n");
-            continue;
+            printf("Вы отступили от монстра «%s».\n", monster->name);
+            return 1;
         }
 
-        if (actions->game->attack > enemy_attack) {
-            printf("Победа! Враг побежден!\n");
+        int player_damage = actions->game->attack - monster->defense;
 
-            advance_matching_quests(actions, QUEST_ACTION_FIGHT);
+        if (player_damage < 1) {
+            player_damage = 1;
+        }
+
+        if (player_damage >= enemy_health) {
+            enemy_health = 0;
         } else {
-            if (!damage_player(actions->game, enemy_attack)) {
-                return 0;
-            }
+            enemy_health -= player_damage;
+        }
 
-            printf("Враг оказался сильнее. Вы проиграли бой.\n");
+        printf("Вы нанесли %d урона. Здоровье монстра: %d/%d\n", player_damage, enemy_health, monster->health);
 
-            if (actions->game->health <= 0) {
-                return 1;
-            }
+        if (enemy_health == 0) {
+            printf("Победа! Монстр «%s» побеждён!\n", monster->name);
+            advance_matching_quests(actions, QUEST_ACTION_FIGHT, monster->name);
+            return 1;
+        }
+
+        if (!damage_player(actions->game, monster->attack)) {
+            return 0;
+        }
+
+        if (actions->game->health == 0) {
+            printf("Вы проиграли бой с монстром «%s».\n", monster->name);
+            return 1;
         }
     }
 }
@@ -183,7 +197,7 @@ int game_search(game_actions *actions, const char *item_name, int target) {
         }
 
         printf("Предмет найден: %s.\n", item_name);
-        advance_matching_quests(actions, QUEST_ACTION_SEARCH);
+        advance_matching_quests(actions, QUEST_ACTION_SEARCH, item_name);
     }
 
     return 1;
@@ -221,7 +235,10 @@ int game_guess(game_actions *actions, int answer) {
 
         printf("Правильно! Вы угадали число!\n");
 
-        advance_matching_quests(actions, QUEST_ACTION_GUESS);
+        char answer_target[32];
+        snprintf(answer_target, sizeof(answer_target), "%d", answer);
+
+        advance_matching_quests(actions, QUEST_ACTION_GUESS, answer_target);
 
         return 1;
     }

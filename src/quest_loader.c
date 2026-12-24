@@ -110,41 +110,6 @@ static int read_quest_repeatable(const ast_section *section) {
     return 0;
 }
 
-static unsigned read_quest_actions(const ast_section *section) {
-    unsigned actions = QUEST_ACTION_NONE;
-
-    if (section == NULL) {
-        return actions;
-    }
-
-    for (const ast_token *token = section->tokens;
-         token != NULL; token = token->next) {
-        if (token->kind != TOK_IDENT || token->text == NULL ||
-            strcasecmp(token->text, "action") != 0) {
-            continue;
-        }
-
-        if (token->next == NULL || token->next->kind != TOK_IDENT ||
-            token->next->text == NULL) {
-            return (unsigned)-1;
-        }
-
-        const char *name = token->next->text;
-
-        if (strcasecmp(name, "fight") == 0) {
-            actions |= QUEST_ACTION_FIGHT;
-        } else if (strcasecmp(name, "search") == 0) {
-            actions |= QUEST_ACTION_SEARCH;
-        } else if (strcasecmp(name, "guess") == 0) {
-            actions |= QUEST_ACTION_GUESS;
-        } else {
-            return (unsigned)-1;
-        }
-    }
-
-    return actions;
-}
-
 static int parse_comparison(const ast_token *token, quest_compare_kind *compare) {
     if (token == NULL || token->kind != TOK_OP || token->text == NULL) {
         return 0;
@@ -461,6 +426,42 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
     return finish_catalog_entry(list, monsters, name, values, seen);
 }
 
+static int validate_quest_references(const quest_list *list, const quest_progress *quest) {
+    if (list == NULL || quest == NULL) {
+        return 0;
+    }
+
+    for (const quest_requirement *req = quest->requirements;
+         req != NULL; req = req->next) {
+        if (req->kind == QUEST_NEED_ITEM &&
+            quest_find_item(list, req->item) == NULL) {
+            return 0;
+        }
+    }
+
+    for (const quest_action_requirement *req = quest->action_requirements;
+         req != NULL; req = req->next) {
+        if (req->action == QUEST_ACTION_FIGHT &&
+            quest_find_monster(list, req->target) == NULL) {
+            return 0;
+        }
+
+        if (req->action == QUEST_ACTION_SEARCH &&
+            quest_find_item(list, req->target) == NULL) {
+            return 0;
+        }
+    }
+
+    for (const quest_reward_item *item = quest->reward.items;
+         item != NULL; item = item->next) {
+        if (quest_find_item(list, item->name) == NULL) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
 int quest_load_from_ast(quest_list *list, const ast_file *file) {
     if (list == NULL || file == NULL) {
         return -1;
@@ -469,27 +470,21 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
     if (!parse_catalog_section(list, file->monsters, 1) ||
         !parse_catalog_section(list, file->items, 0)) {
         return -1;
-    }           
+    }
 
     int count = 0;
 
-    for (const ast_quest *quest = file->quests; quest != NULL; quest = quest->next) {
+    for (const ast_quest *quest = file->quests;
+         quest != NULL; quest = quest->next) {
         const ast_section *info = find_section(quest, "INFO");
         const ast_section *need = find_section(quest, "NEED");
         const ast_section *give = find_section(quest, "GIVE");
         const ast_section *do_section = find_section(quest, "DO");
+
         const char *name = read_quest_name(info);
         const char *description = read_quest_description(info);
         int target = read_quest_target(info);
         int repeatable = read_quest_repeatable(info);
-
-        unsigned actions = read_quest_actions(info);
-
-        if (name == NULL || target < 1 || repeatable < 0 ||
-            actions == (unsigned)-1 ||
-            need == NULL || give == NULL) {
-            return -1;
-        }
 
         if (name == NULL || target < 1 || repeatable < 0 ||
             need == NULL || give == NULL) {
@@ -505,12 +500,12 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
 
         if (loaded == NULL ||
             !quest_set_repeatable(loaded, repeatable) ||
-            !quest_set_actions(loaded, actions) ||
             !quest_set_description(loaded, description) ||
             !parse_need_section(loaded, need) ||
             !parse_do_section(loaded, do_section) ||
             !quest_reward_parse(&loaded->reward, give, &errors) ||
-            errors != 0) {
+            errors != 0 ||
+            !validate_quest_references(list, loaded)) {
             return -1;
         }
 

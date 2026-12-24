@@ -28,6 +28,10 @@ int main(void) {
         "SECTION_BEGIN END\n"
         "SECTION_END END\n"
         "QUEST_END\n"
+        "SECTION_BEGIN ITEMS\n"
+        "name \"Золотая монета\"\n"
+        "price 1\n"
+        "SECTION_END ITEMS\n"
         "FILE_END\n";
 
     int errors = 0;

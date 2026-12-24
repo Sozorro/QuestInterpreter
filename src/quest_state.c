@@ -105,15 +105,6 @@ quest_progress *quest_find(quest_list *list, const char *name) {
     return NULL;
 }
 
-int quest_set_actions(quest_progress *quest, unsigned actions) {
-    if (quest == NULL) {
-        return 0;
-    }
-
-    quest->actions = actions;
-    return 1;
-}
-
 int quest_set_description(quest_progress *quest, const char *description) {
     if (quest == NULL) {
         return 0;
@@ -246,6 +237,38 @@ int quest_add_action_requirement(quest_progress *quest, quest_action_flags actio
     quest->action_requirements_tail = requirement;
 
     return 1;
+}
+
+int quest_advance_action(quest_list *list, const char *quest_name,
+                         quest_action_flags action, const char *target) {
+    if (list == NULL || quest_name == NULL ||
+        target == NULL || target[0] == '\0') {
+        return 0;
+    }
+
+    quest_progress *quest = quest_find(list, quest_name);
+
+    if (quest == NULL || quest->status != QUEST_ACTIVE) {
+        return 0;
+    }
+
+    for (quest_action_requirement *req = quest->action_requirements;
+         req != NULL; req = req->next) {
+        if (req->action != action || strcmp(req->target, target) != 0) {
+            continue;
+        }
+
+        if (req->progress >= req->count) {
+            return 0;
+        }
+
+        req->progress++;
+        quest->progress++;
+
+        return 1;
+    }
+
+    return 0;
 }
 
 int quest_add_monster(quest_list *list, const char *name, int health, int attack, int defense) {

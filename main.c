@@ -550,16 +550,47 @@ category_view:;
     }
 }
 
-static int has_active_action(const quest_list *quests, unsigned action_flag) {
+static int has_active_action(const quest_list *quests, quest_action_flags action) {
     if (quests == NULL) {
         return 0;
     }
 
     for (const quest_progress *quest = quests->quests;
          quest != NULL; quest = quest->next) {
-        if (quest->status == QUEST_ACTIVE &&
-            (quest->actions & action_flag) != 0) {
-            return 1;
+        if (quest->status != QUEST_ACTIVE) {
+            continue;
+        }
+
+        for (const quest_action_requirement *req = quest->action_requirements;
+             req != NULL; req = req->next) {
+            if (req->action == action && req->progress < req->count) {
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+static int has_active_action_target(const quest_list *quests, quest_action_flags action, const char *target) {
+    if (quests == NULL || target == NULL) {
+        return 0;
+    }
+
+    for (const quest_progress *quest = quests->quests;
+         quest != NULL; quest = quest->next) {
+        if (quest->status != QUEST_ACTIVE) {
+            continue;
+        }
+
+        for (const quest_action_requirement *req = quest->action_requirements;
+             req != NULL; req = req->next) {
+            if (req->action == action &&
+                req->target != NULL &&
+                strcmp(req->target, target) == 0 &&
+                req->progress < req->count) {
+                return 1;
+            }
         }
     }
 
@@ -571,15 +602,17 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
 
     for (;;) {
         printf(CLEAR_SCREEN);
+
+        int fight_available = has_active_action(quests, QUEST_ACTION_FIGHT);
         int search_available = has_active_action(quests, QUEST_ACTION_SEARCH);
-        int guess_available  = has_active_action(quests, QUEST_ACTION_GUESS);
+        int guess_available = has_active_action(quests, QUEST_ACTION_GUESS);
 
         printf("\n=== ДЕЙСТВИЯ ===\n");
 
-        /* Сражение доступно всегда. */
-        printf("1. Сражаться с крысами\n");
+        if (fight_available) {
+            printf("1. Сражаться с монстром\n");
+        }
 
-        /* Поиск доступен только после принятия квеста. */
         if (search_available) {
             printf("2. Искать ключ\n");
         }
@@ -601,13 +634,77 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
         }
 
         switch (choice) {
-            case 1:
-                if (game_fight(actions, "Крыса", 1, 0)) {
+            case 1: {
+                if (!fight_available) {
+                    printf("Нет активных квестов на сражение.\n");
+                    break;
+                }
+
+                int count = 0;
+
+                printf("\n=== ДОСТУПНЫЕ МОНСТРЫ ===\n");
+
+                for (const quest_monster *monster = quests->monsters;
+                     monster != NULL; monster = monster->next) {
+                    if (has_active_action_target(
+                            quests, QUEST_ACTION_FIGHT, monster->name)) {
+                        printf("%d. %s (HP: %d, атака: %d, защита: %d)\n",
+                               ++count, monster->name,
+                               monster->health, monster->attack,
+                               monster->defense);
+                    }
+                }
+
+                if (count == 0) {
+                    printf("Нет доступных монстров для активных квестов.\n");
+                    break;
+                }
+
+                printf("0. Назад\n");
+
+                int selected = 0;
+                int pick_result = read_choice(
+                    "Выберите монстра: ", 0, count, &selected);
+
+                if (pick_result == 0 || selected == 0) {
+                    break;
+                }
+
+                if (pick_result < 0) {
+                    break;
+                }
+
+                const quest_monster *selected_monster = NULL;
+                int index = 0;
+
+                for (const quest_monster *monster = quests->monsters;
+                     monster != NULL; monster = monster->next) {
+                    if (!has_active_action_target(
+                            quests, QUEST_ACTION_FIGHT, monster->name)) {
+                        continue;
+                    }
+
+                    index++;
+
+                    if (index == selected) {
+                        selected_monster = monster;
+                        break;
+                    }
+                }
+
+                if (selected_monster == NULL) {
+                    printf("Монстр не найден.\n");
+                    break;
+                }
+
+                if (game_fight(actions, selected_monster->name)) {
                     printf("Сражение завершено.\n");
                 } else {
                     printf("Сражение прервано или недоступно.\n");
                 }
+
                 break;
+            }
 
             case 2:
                 if (!search_available) {
@@ -766,7 +863,9 @@ static int game_menu(const char *filename) {
             printf("- %s\n", quest->name);
         }
     } else {
-        if (!quest_add(&quests, "Крысы", 20) ||
+        if (!quest_add_monster(&quests, "Крыса", 20, 4, 1) ||
+            !quest_add_item(&quests, "Ключ", 1) ||
+            !quest_add(&quests, "Крысы", 20) ||
             !quest_add(&quests, "Ключ", 1) ||
             !quest_add(&quests, "Угадай число", 1)) {
             quest_list_free(&quests);
@@ -778,21 +877,21 @@ static int game_menu(const char *filename) {
         quest_progress *q;
         q = quest_find(&quests, "Крысы");
         if (q != NULL) {
-            quest_set_actions(q, QUEST_ACTION_FIGHT);
+            quest_add_action_requirement(q, QUEST_ACTION_FIGHT, "Крыса", 20);
             q->reward.experience = 150;
             quest_set_description(q, "Уничтожить крыс в подвале.");
         }
 
         q = quest_find(&quests, "Ключ");
         if (q != NULL) {
-            quest_set_actions(q, QUEST_ACTION_SEARCH);
+            quest_add_action_requirement(q, QUEST_ACTION_SEARCH, "Ключ", 1);
             q->reward.experience = 50;
             quest_set_description(q, "Найти старый ключ от чердака.");
         }
 
         q = quest_find(&quests, "Угадай число");
         if (q != NULL) {
-            quest_set_actions(q, QUEST_ACTION_GUESS);
+            quest_add_action_requirement(q, QUEST_ACTION_GUESS, "5", 1);
             q->reward.experience = 50;
             quest_set_description(q, "Угадать число от 1 до 10.");
         }

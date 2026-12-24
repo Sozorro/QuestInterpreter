@@ -126,17 +126,35 @@ void quest_menu_print_details(FILE *output, const quest_progress *quest, const g
     fprintf(output, "Повторяемый: %s\n", quest->repeatable ? "да" : "нет");
 
     fprintf(output, "Действия:");
-    if (quest->actions == QUEST_ACTION_NONE) {
-        fprintf(output, " нет");
+    if (quest->action_requirements == NULL) {
+        fprintf(output, "Действия: нет\n");
     } else {
-        if ((quest->actions & QUEST_ACTION_FIGHT) != 0) {
-            fprintf(output, " бой");
-        }
-        if ((quest->actions & QUEST_ACTION_SEARCH) != 0) {
-            fprintf(output, " поиск");
-        }
-        if ((quest->actions & QUEST_ACTION_GUESS) != 0) {
-            fprintf(output, " угадывание");
+        fprintf(output, "Действия:\n");
+
+        for (const quest_action_requirement *req = quest->action_requirements;
+            req != NULL; req = req->next) {
+            const char *action_name = "неизвестно";
+
+            switch (req->action) {
+                case QUEST_ACTION_FIGHT:
+                    action_name = "сражение";
+                    break;
+
+                case QUEST_ACTION_SEARCH:
+                    action_name = "поиск";
+                    break;
+
+                case QUEST_ACTION_GUESS:
+                    action_name = "угадывание";
+                    break;
+
+                default:
+                    break;
+            }
+
+            fprintf(output, "  %s: %s (%d/%d)\n",
+                    action_name, req->target,
+                    req->progress, req->count);
         }
     }
     fprintf(output, "\n");

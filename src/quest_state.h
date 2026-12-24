@@ -81,7 +81,6 @@ typedef struct quest_progress {
     quest_action_requirement *action_requirements;
     quest_action_requirement *action_requirements_tail;
     struct quest_progress *next;
-    unsigned actions;
 } quest_progress;
 
 typedef struct {
@@ -108,9 +107,9 @@ int quest_resume(quest_list *list, const char *name);
 int quest_resume_checked(quest_list *list, const char *name, const game_state *game);
 int quest_advance(quest_list *list, const char *name, int amount);
 int quest_complete(quest_list *list, const char *name);
-int quest_set_actions(quest_progress *quest, unsigned actions);
 int quest_set_description(quest_progress *quest, const char *description);
 int quest_add_action_requirement(quest_progress *quest, quest_action_flags action, const char *target, int count);
+int quest_advance_action(quest_list *list, const char *quest_name, quest_action_flags action, const char *target);
 int quest_add_monster(quest_list *list, const char *name, int health, int attack, int defense);
 int quest_add_item(quest_list *list, const char *name, int price);
 const quest_monster *quest_find_monster(const quest_list *list, const char *name);
