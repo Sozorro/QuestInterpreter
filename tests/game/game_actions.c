@@ -12,31 +12,44 @@ typedef struct {
 } input_data;
 
 static int encode_sequence(const char *line, int *value) {
-    if (line == NULL || value == NULL || strlen(line) != 3) {
+    if (line == NULL || value == NULL) {
         return 0;
     }
 
     int code = 0;
+    int count = 0;
+    int seen = 0;
 
-    for (int i = 0; i < 3; i++) {
-        int key = toupper((unsigned char)line[i]);
+    for (const char *p = line; *p != '\0'; p++) {
+        if (isspace((unsigned char)*p)) {
+            continue;
+        }
+
+        int key = toupper((unsigned char)*p);
+        int key_value;
 
         switch (key) {
-            case 'W':
-                code = code * 4;
-                break;
-            case 'A':
-                code = code * 4 + 1;
-                break;
-            case 'S':
-                code = code * 4 + 2;
-                break;
-            case 'D':
-                code = code * 4 + 3;
-                break;
+            case 'W': key_value = 0; break;
+            case 'A': key_value = 1; break;
+            case 'S': key_value = 2; break;
+            case 'D': key_value = 3; break;
             default:
                 return 0;
         }
+
+        int mask = 1 << key_value;
+
+        if (seen & mask) {
+            return 0;
+        }
+
+        seen |= mask;
+        code = code * 4 + key_value;
+        count++;
+    }
+
+    if (count != 3) {
+        return 0;
     }
 
     *value = 64 + code;
@@ -113,12 +126,16 @@ static int add_reward_item(
 }
 
 static void generate_search_sequence(char sequence[4]) {
-    const char keys[] = {'W', 'A', 'S', 'D'};
+    char keys[] = {'W', 'A', 'S', 'D'};
 
-    for (int i = 0; i < 3; i++) {
-        sequence[i] = keys[rand() % 4];
+    for (int i = 3; i > 0; i--) {
+        int j = rand() % (i + 1);
+        char temp = keys[i];
+        keys[i] = keys[j];
+        keys[j] = temp;
     }
 
+    memcpy(sequence, keys, 3);
     sequence[3] = '\0';
 }
 
@@ -150,11 +167,17 @@ int main(void) {
     generate_search_sequence(incorrect_sequence);
 
     /* Гарантируем, что вторая последовательность неправильная. */
-    if (incorrect_sequence[0] == 'W') {
-        incorrect_sequence[0] = 'A';
-    } else {
-        incorrect_sequence[0] = 'W';
+    const char keys[] = {'W', 'A', 'S', 'D'};
+    char missing = '\0';
+
+    for (int i = 0; i < 4; i++) {
+        if (strchr(incorrect_sequence, keys[i]) == NULL) {
+            missing = keys[i];
+            break;
+        }
     }
+
+    incorrect_sequence[0] = missing;
 
     const char *search_lines[] = {
         correct_sequence,
@@ -284,7 +307,7 @@ int main(void) {
 
     input.index = 1;
 
-    assert(game_search(&actions, "Сундук", 1));
+    assert(!game_search(&actions, "Сундук", 1));
 
     assert(game_get_item(&game, "Сундук") == 0);
     assert(quest->progress == 0);

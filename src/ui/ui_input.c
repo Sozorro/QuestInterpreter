@@ -60,25 +60,47 @@ game_input_result ui_read_game_choice(void *context, const char *prompt, int *ch
         return GAME_INPUT_INVALID;
     }
 
-    if (strlen(start) == 3) {
+    if (strlen(start) == 3)     {
         int code = 0;
+        int count = 0;
+        int seen = 0;
         int valid = 1;
 
-        for (int i = 0; i < 3; i++) {
-            int key = toupper((unsigned char)start[i]);
+        for (const char *p = start; *p != '\0'; p++) {
+            if (isspace((unsigned char)*p)) {
+                continue;
+            }
+
+            int key = toupper((unsigned char)*p);
+            int key_value;
 
             switch (key) {
-                case 'W': code = code * 4; break;
-                case 'A': code = code * 4 + 1; break;
-                case 'S': code = code * 4 + 2; break;
-                case 'D': code = code * 4 + 3; break;
+                case 'W': key_value = 0; break;
+                case 'A': key_value = 1; break;
+                case 'S': key_value = 2; break;
+                case 'D': key_value = 3; break;
                 default:
                     valid = 0;
                     break;
             }
+
+            if (!valid) {
+                break;
+            }
+
+            int mask = 1 << key_value;
+
+            if (seen & mask) {
+                valid = 0;
+                break;
+            }
+
+            seen |= mask;
+            code = code * 4 + key_value;
+            count++;
         }
 
-        if (valid) {
+        if (valid && count == 3) {
             *choice = 64 + code;
             return GAME_INPUT_VALUE;
         }

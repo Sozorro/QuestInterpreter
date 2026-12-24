@@ -226,100 +226,120 @@ int game_search(game_actions *actions, const char *item_name, int target) {
         return 0;
     }
 
-    const char keys[] = {'W', 'A', 'S', 'D'};
-
     for (int attempt = 0; attempt < target; attempt++) {
-        char sequence[4];
-        int expected = 0;
+        char sequence[4] = {'W', 'A', 'S', 'D'};
 
-        for (int i = 0; i < 3; i++) {
-            sequence[i] = keys[rand() % 4];
-            expected = expected * 4 + search_key_value(sequence[i]);
+        /* Перемешиваем клавиши, чтобы получить три разные буквы. */
+        for (int i = 3; i > 0; i--) {
+            int j = rand() % (i + 1);
+            char temp = sequence[i];
+            sequence[i] = sequence[j];
+            sequence[j] = temp;
         }
 
         sequence[3] = '\0';
 
-        printf("\nВы осматриваете местность в поисках предмета «%s».\n",
-               item_name);
-        printf("Повторите последовательность из трёх клавиш:\n");
+        int expected = 0;
 
         for (int i = 0; i < 3; i++) {
-            printf("%c", sequence[i]);
-
-            if (i < 2) {
-                printf(" ");
-            }
+            expected = expected * 4 + search_key_value(sequence[i]);
         }
 
-        printf("\n");
-
-        int entered = 0;
+        /* Информация о поиске выводится один раз. */
+        printf("\nВы осматриваете местность в поисках предмета «%s».\n",
+               item_name);
+        printf("\nПовторите последовательность из трёх клавиш WASD.\n");
+        printf("Можно вводить клавиши слитно или через пробел.\n");
+        printf("0 или e/exit — прекратить поиск.\n");
 
         for (;;) {
+            int entered = 0;
+
             game_input_result result = read_choice(
                 actions,
-                "Введите последовательность (WASD): ",
+                "\nВведите последовательность: ",
                 &entered
             );
 
-            if (result == GAME_INPUT_EXIT || result == GAME_INPUT_EOF) {
+            if (result == GAME_INPUT_EXIT || result == GAME_INPUT_EOF ||
+                (result == GAME_INPUT_VALUE && entered == 0)) {
                 printf("Поиск прерван.\n");
                 return 0;
             }
 
             if (result == GAME_INPUT_INVALID ||
                 entered < 64 || entered > 127) {
-                printf("Допустимые клавиши: W, A, S или D.\n");
+                printf("Введите три разные клавиши: W, A, S или D.\n");
                 continue;
             }
 
+            if (entered != 64 + expected) {
+                printf("\nНеверная последовательность.\n");
+
+                int luck = actions->game->luck > 0
+                    ? actions->game->luck : 0;
+                int hint_chance = luck * 10;
+
+                if (hint_chance > 90) {
+                    hint_chance = 90;
+                }
+
+                if (rand() % 100 < hint_chance) {
+                    int position = rand() % 3;
+
+                    printf("****Подсказка удачи: на позиции %d стоит клавиша %c****.\n",
+                           position + 1, sequence[position]);
+                } else {
+                    //printf("Удача не помогла. Подсказки нет.\n");
+                }
+
+                printf("Попробуйте ещё раз.\n");
+                continue;
+            }
+
+            const quest_item *def =
+                quest_find_item(actions->quests, item_name);
+
+            int ok;
+
+            if (def != NULL) {
+                ok = game_add_item(
+                    actions->game,
+                    item_name,
+                    1,
+                    def->kind,
+                    def->price,
+                    def->required_level,
+                    def->durability,
+                    def->attack,
+                    def->defense,
+                    def->heal
+                );
+            } else {
+                ok = game_add_item(
+                    actions->game,
+                    item_name,
+                    1,
+                    ITEM_MISC,
+                    0, 0, 0, 0, 0, 0
+                );
+            }
+
+            if (!ok) {
+                printf("Не удалось добавить предмет в инвентарь.\n");
+                return 0;
+            }
+
+            printf("\nУспех! Вы нашли предмет: %s.\n", item_name);
+
+            advance_matching_quests(
+                actions,
+                QUEST_ACTION_SEARCH,
+                item_name
+            );
+
             break;
         }
-
-        if (entered != 64 + expected) {
-            printf("Последовательность неверная. Предмет не найден.\n");
-            continue;
-        }
-
-        const quest_item *def = quest_find_item(actions->quests, item_name);
-
-        int ok;
-
-        if (def != NULL) {
-            ok = game_add_item(
-                actions->game,
-                item_name,
-                1,
-                def->kind,
-                def->price,
-                def->required_level,
-                def->durability,
-                def->attack,
-                def->defense,
-                def->heal
-            );
-        } else {
-            ok = game_add_item(
-                actions->game,
-                item_name,
-                1,
-                ITEM_MISC,
-                0, 0, 0, 0, 0, 0
-            );
-        }
-
-        if (!ok) {
-            printf("Не удалось добавить предмет в инвентарь.\n");
-            return 0;
-        }
-
-        printf("Успех! Вы нашли предмет: %s.\n", item_name);
-
-        advance_matching_quests(
-            actions,
-            QUEST_ACTION_SEARCH,
-            item_name
-        );
     }
 
     return 1;
