@@ -154,7 +154,7 @@ int main(void) {
     input.lines = guess_exit_lines;
     input.index = 0;
 
-    assert(game_guess(&actions, 3));
+    assert(!game_guess(&actions, 3));
 
     assert(quest->progress == 0);
     assert(quest->status == QUEST_ACTIVE);

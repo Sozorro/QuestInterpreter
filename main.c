@@ -572,30 +572,38 @@ static int has_active_action(const quest_list *quests, quest_action_flags action
     return 0;
 }
 
-static int has_active_action_target(const quest_list *quests, quest_action_flags action, const char *target) {
-    if (quests == NULL || target == NULL) {
+static int get_active_guess_answer(const quest_list *quests, int *answer) {
+    if (quests == NULL || answer == NULL) {
         return 0;
     }
 
-    for (const quest_progress *quest = quests->quests;
-         quest != NULL; quest = quest->next) {
+    for (const quest_progress *quest = quests->quests; quest != NULL; quest = quest->next) {
         if (quest->status != QUEST_ACTIVE) {
             continue;
         }
 
-        for (const quest_action_requirement *req = quest->action_requirements;
-             req != NULL; req = req->next) {
-            if (req->action == action &&
-                req->target != NULL &&
-                strcmp(req->target, target) == 0 &&
-                req->progress < req->count) {
-                return 1;
+        for (const quest_action_requirement *req = quest->action_requirements; req != NULL; req = req->next) {
+            if (req->action != QUEST_ACTION_GUESS ||
+                req->progress >= req->count ||
+                req->target == NULL) {
+                continue;
             }
+
+            char *end = NULL;
+            long value = strtol(req->target, &end, 10);
+
+            if (end == req->target || *end != '\0' || value < 1 || value > 10) {
+                continue;
+            }
+
+            *answer = (int)value;
+            return 1;
         }
     }
 
     return 0;
 }
+
 
 static void actions_menu(game_actions *actions, quest_list *quests) {
     int choice;
@@ -603,15 +611,11 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
     for (;;) {
         printf(CLEAR_SCREEN);
 
-        int fight_available = has_active_action(quests, QUEST_ACTION_FIGHT);
         int search_available = has_active_action(quests, QUEST_ACTION_SEARCH);
         int guess_available = has_active_action(quests, QUEST_ACTION_GUESS);
 
         printf("\n=== ДЕЙСТВИЯ ===\n");
-
-        if (fight_available) {
-            printf("1. Сражаться с монстром\n");
-        }
+        printf("1. Сражаться с монстром\n");
 
         if (search_available) {
             printf("2. Искать ключ\n");
@@ -635,8 +639,13 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
 
         switch (choice) {
             case 1: {
-                if (!fight_available) {
-                    printf("Нет активных квестов на сражение.\n");
+                if (quests->monsters == NULL) {
+                    printf("В каталоге нет монстров.\n");
+                    break;
+                }
+
+                if (actions->game->health <= 0) {
+                    printf("Вы мертвы и не можете сражаться. Восстановите здоровье.\n");
                     break;
                 }
 
@@ -646,18 +655,10 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
 
                 for (const quest_monster *monster = quests->monsters;
                      monster != NULL; monster = monster->next) {
-                    if (has_active_action_target(
-                            quests, QUEST_ACTION_FIGHT, monster->name)) {
-                        printf("%d. %s (HP: %d, атака: %d, защита: %d)\n",
-                               ++count, monster->name,
-                               monster->health, monster->attack,
-                               monster->defense);
-                    }
-                }
-
-                if (count == 0) {
-                    printf("Нет доступных монстров для активных квестов.\n");
-                    break;
+                    printf("%d. %s (HP: %d, атака: %d, защита: %d)\n",
+                           ++count, monster->name,
+                           monster->health, monster->attack,
+                           monster->defense);
                 }
 
                 printf("0. Назад\n");
@@ -674,22 +675,10 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
                     break;
                 }
 
-                const quest_monster *selected_monster = NULL;
-                int index = 0;
+                const quest_monster *selected_monster = quests->monsters;
 
-                for (const quest_monster *monster = quests->monsters;
-                     monster != NULL; monster = monster->next) {
-                    if (!has_active_action_target(
-                            quests, QUEST_ACTION_FIGHT, monster->name)) {
-                        continue;
-                    }
-
-                    index++;
-
-                    if (index == selected) {
-                        selected_monster = monster;
-                        break;
-                    }
+                for (int i = 1; i < selected && selected_monster != NULL; i++) {
+                    selected_monster = selected_monster->next;
                 }
 
                 if (selected_monster == NULL) {
@@ -699,8 +688,6 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
 
                 if (game_fight(actions, selected_monster->name)) {
                     printf("Сражение завершено.\n");
-                } else {
-                    printf("Сражение прервано или недоступно.\n");
                 }
 
                 break;
@@ -719,18 +706,27 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
                 }
                 break;
 
-            case 3:
+            case 3: {
                 if (!guess_available) {
                     printf("Нет активных квестов на угадывание.\n");
                     break;
                 }
 
-                if (game_guess(actions, rand() % 10 + 1)) {
+                int answer;
+
+                if (!get_active_guess_answer(quests, &answer)) {
+                    printf("Нет доступного требования с корректным числом от 1 до 10.\n");
+                    break;
+                }
+
+                if (game_guess(actions, answer)) {
                     printf("Попытка завершена.\n");
                 } else {
                     printf("Попытка прервана или недоступна.\n");
                 }
+
                 break;
+            }
         }
 
         if (!wait_enter()) {
@@ -784,6 +780,9 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
                 } else {
                     printf("Не удалось сохранить игру.\n");
                 }
+                if (!wait_enter()) {
+                    return;
+                }
                 break;
 
             case 5:
@@ -791,6 +790,9 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
                     printf("Игра загружена из %s.\n", SAVE_FILE);
                 } else {
                     printf("Не удалось загрузить сохранение.\n");
+                }
+                if (!wait_enter()) {
+                    return;
                 }
                 break;
         }
@@ -862,6 +864,33 @@ static int game_menu(const char *filename) {
             quest = quest->next) {
             printf("- %s\n", quest->name);
         }
+
+        printf("\nЗагружено монстров:\n");
+
+        if (quests.monsters == NULL) {
+            printf("- Нет монстров\n");
+        } else {
+            for (quest_monster *monster = quests.monsters;
+                monster != NULL;
+                monster = monster->next) {
+                printf("- %s (здоровье: %d, атака: %d, защита: %d)\n",
+                    monster->name, monster->health,
+                    monster->attack, monster->defense);
+            }
+        }
+
+        printf("\nЗагружено предметов:\n");
+
+        if (quests.items == NULL) {
+            printf("- Нет предметов\n");
+        } else {
+            for (quest_item *item = quests.items;
+                item != NULL;
+                item = item->next) {
+                printf("- %s (цена: %d)\n", item->name, item->price);
+            }
+        }
+
     } else {
         if (!quest_add_monster(&quests, "Крыса", 20, 4, 1) ||
             !quest_add_item(&quests, "Ключ", 1) ||

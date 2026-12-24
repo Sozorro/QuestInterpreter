@@ -125,62 +125,63 @@ void quest_menu_print_details(FILE *output, const quest_progress *quest, const g
     fprintf(output, "Прогресс: %d/%d\n", quest->progress, quest->target);
     fprintf(output, "Повторяемый: %s\n", quest->repeatable ? "да" : "нет");
 
-    fprintf(output, "Действия:");
     if (quest->action_requirements == NULL) {
         fprintf(output, "Действия: нет\n");
     } else {
         fprintf(output, "Действия:\n");
 
-        for (const quest_action_requirement *req = quest->action_requirements;
-            req != NULL; req = req->next) {
+        for (const quest_action_requirement *req = quest->action_requirements; req != NULL; req = req->next) {
             const char *action_name = "неизвестно";
 
             switch (req->action) {
                 case QUEST_ACTION_FIGHT:
                     action_name = "сражение";
                     break;
-
                 case QUEST_ACTION_SEARCH:
                     action_name = "поиск";
                     break;
-
                 case QUEST_ACTION_GUESS:
                     action_name = "угадывание";
                     break;
-
                 default:
                     break;
             }
 
-            fprintf(output, "  %s: %s (%d/%d)\n",
-                    action_name, req->target,
+            fprintf(output, "  - %s: %s (%d/%d)\n",
+                    action_name, req->target != NULL ? req->target : "?",
                     req->progress, req->count);
         }
     }
-    fprintf(output, "\n");
 
     if (quest->requirements == NULL) {
         fprintf(output, "Требования: нет\n");
     } else {
         fprintf(output, "Требования:\n");
-        for (const quest_requirement *requirement = quest->requirements;
-             requirement != NULL; requirement = requirement->next) {
+
+        for (const quest_requirement *requirement = quest->requirements; requirement != NULL; requirement = requirement->next) {
             fprintf(output, "  - ");
             print_requirement_kind(output, requirement);
             fprintf(output, " %s %d\n", compare_name(requirement->compare), requirement->number);
         }
     }
 
-    fprintf(output, "Условие выполнено: %s\n", quest_check_requirements(quest, game) ? "да" : "нет");
+    fprintf(output, "Условие выполнено: %s\n",
+            quest_check_requirements(quest, game) ? "да" : "нет");
 
-    fprintf(output, "Награда: опыт %d", quest->reward.experience);
-    if (quest->reward.items == NULL) {
-        fprintf(output, ", предметов нет\n");
+    if (quest->reward.experience == 0 && quest->reward.items == NULL) {
+        fprintf(output, "Награда: нет\n");
     } else {
-        fprintf(output, "\n");
+        fprintf(output, "Награда:\n");
+
+        if (quest->reward.experience > 0) {
+            fprintf(output, "  - Опыт: %d\n", quest->reward.experience);
+        }
+
         for (const quest_reward_item *item = quest->reward.items;
              item != NULL; item = item->next) {
-            fprintf(output, "  - %s x%d\n", item->name != NULL ? item->name : "?", item->count);
+            fprintf(output, "  - %s x%d\n",
+                    item->name != NULL ? item->name : "?",
+                    item->count);
         }
     }
 }

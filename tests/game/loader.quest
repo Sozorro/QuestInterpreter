@@ -75,7 +75,7 @@ QUEST_BEGIN
 
     SECTION_BEGIN DO
         action guess
-        target "Число"
+        target "7"
         count 1
     SECTION_END DO
 
@@ -132,7 +132,7 @@ QUEST_BEGIN
 
     SECTION_BEGIN DO
         action guess
-        target "Число"
+        target "4"
         count 1
     SECTION_END DO
 

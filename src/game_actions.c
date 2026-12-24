@@ -80,8 +80,12 @@ int game_fight(game_actions *actions, const char *enemy_name) {
     if (actions == NULL || actions->game == NULL ||
         actions->quests == NULL || actions->read_choice == NULL ||
         enemy_name == NULL || enemy_name[0] == '\0' ||
-        actions->game->health <= 0 ||
         actions->game->attack < 0) {
+        return 0;
+    }
+
+    if (actions->game->health <= 0) {
+        printf("Вы мертвы и не можете сражаться. Восстановите здоровье.\n");
         return 0;
     }
 
@@ -96,9 +100,6 @@ int game_fight(game_actions *actions, const char *enemy_name) {
     int enemy_health = monster->health;
 
     printf("\nНачался бой с монстром «%s»!\n", monster->name);
-    printf("Ваше здоровье: %d/%d\n",
-           actions->game->health, actions->game->max_health);
-    printf("Здоровье монстра: %d\n", enemy_health);
 
     for (;;) {
         int choice = 0;
@@ -206,7 +207,7 @@ int game_search(game_actions *actions, const char *item_name, int target) {
 int game_guess(game_actions *actions, int answer) {
     if (actions == NULL || actions->game == NULL ||
         actions->quests == NULL || actions->read_choice == NULL ||
-        answer < 1 || answer > 5) {
+        answer < 1 || answer > 10) {
         return 0;
     }
 
@@ -220,7 +221,7 @@ int game_guess(game_actions *actions, int answer) {
         );
 
         if (result == GAME_INPUT_EXIT || result == GAME_INPUT_EOF) {
-            return 1;
+            return 0;
         }
 
         if (result == GAME_INPUT_INVALID || guess < 1 || guess > 10) {
