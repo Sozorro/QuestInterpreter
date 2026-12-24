@@ -11,6 +11,15 @@
 #define CLEAR_SCREEN "\033[2J\033[H"
 #define SAVE_FILE "save.dat"
 
+void ui_print_help(void) {
+    printf(CLEAR_SCREEN);
+    printf("\n=== ПОМОЩЬ ===\n");
+    printf("menu  - открыть главное меню\n");
+    printf("help  - показать эту справку\n");
+    printf("exit / e  - выйти из игры\n");
+    printf("\nДля просмотра игровых возможностей используйте MENU.\n");
+}
+
 void main_menu(game_state *game, quest_list *quests, game_actions *actions) {
     int choice;
 

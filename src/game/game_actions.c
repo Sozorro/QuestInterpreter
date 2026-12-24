@@ -101,6 +101,7 @@ int game_fight(game_actions *actions, const char *enemy_name) {
     int enemy_health = monster->health;
 
     int player_init = actions->game->initiative > 0 ? actions->game->initiative : 1;
+    // атака используется как значение инициативы
     int enemy_init = monster->attack > 0 ? monster->attack : 1;
     int player_first = (rand() % (player_init + enemy_init)) < player_init;
 

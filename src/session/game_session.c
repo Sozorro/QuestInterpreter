@@ -16,16 +16,6 @@
 #define NAME_SIZE 256
 #define CLEAR_SCREEN "\033[2J\033[H"
 
-
-static void print_help(void) {
-    printf(CLEAR_SCREEN);
-    printf("\n=== ПОМОЩЬ ===\n");
-    printf("menu  - открыть главное меню\n");
-    printf("help  - показать эту справку\n");
-    printf("exit / e  - выйти из игры\n");
-    printf("\nДля просмотра игровых возможностей используйте MENU.\n");
-}
-
 int game_session_run(const char *filename) {
     game_state game;
     quest_list quests;
@@ -196,7 +186,7 @@ int game_session_run(const char *filename) {
         }
         else if (strcasecmp(start, "HELP") == 0 ||
                  strcasecmp(start, "ПОМОЩЬ") == 0) {
-            print_help();
+            ui_print_help();
         }
         else if (strcasecmp(start, "EXIT") == 0 ||
                  strcasecmp(start, "ВЫХОД") == 0 ||
