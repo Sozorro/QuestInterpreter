@@ -74,5 +74,6 @@ const char *item_kind_name(item_kind kind);
 int game_add_gold(game_state *game, int amount);
 int game_spend_gold(game_state *game, int amount);
 int game_xp_to_next(const game_state *game);
+int game_add_experience(game_state *game, int experience);
 
 #endif

@@ -1,4 +1,3 @@
-#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,8 +76,6 @@ static void advance_matching_quests(game_actions *actions, quest_action_flags ac
         }
     }
 }
-
-static int add_experience(game_state *game, int experience);
 
 int game_fight(game_actions *actions, const char *enemy_name) {
     if (actions == NULL || actions->game == NULL ||
@@ -191,7 +188,7 @@ int game_fight(game_actions *actions, const char *enemy_name) {
 
             if (monster->experience > 0) {
                 printf("Получено опыта: %d\n", monster->experience);
-                if (!add_experience(actions->game, monster->experience)) {
+                if (!game_add_experience(actions->game, monster->experience)) {
                     return 0;
                 }
             }
@@ -330,59 +327,6 @@ int game_guess(game_actions *actions, int answer) {
     }
 }
 
-static int xp_needed_for_level(int level) {
-    static const int table[10] = {
-        0,
-        80,   /* 1 → 2 */
-        110,  /* 2 → 3 */
-        150,  /* 3 → 4 */
-        200,  /* 4 → 5 */
-        260,  /* 5 → 6 */
-        330,  /* 6 → 7 */
-        410,  /* 7 → 8 */
-        500,  /* 8 → 9 */
-        600   /* 9 → 10 */
-    };
-
-    if (level < 1 || level > 9) {
-        return 0;
-    }
-
-    return table[level];
-}
-
-static int add_experience(game_state *game, int experience) {
-    if (game == NULL || experience < 0 || game->level < 1 ||
-        game->level > 10 || game->experience < 0 ||
-        game->experience > INT_MAX - experience) {
-        return 0;
-    }
-
-    game->experience += experience;
-
-    while (game->level < 10 &&
-           game->experience >= xp_needed_for_level(game->level)) {
-        game->experience -= xp_needed_for_level(game->level);
-        game->level++;
-        game->max_health += 15;
-        game->attack += 1;
-        game->defense += 1;
-        if (game->level % 2 == 0) {
-            game->initiative += 1;
-        }
-        if (game->level % 3 == 0) {
-            game->luck += 1;
-        }
-        game->health = game->max_health;
-        printf("\n");
-        printf("------НОВЫЙ УРОВЕНЬ: %-2d----\n", game->level);
-        printf("------HP+15  ATK+1  DEF+1------\n");
-        printf("\n");
-    }
-
-    return 1;
-}
-
 int game_complete(game_actions *actions, const char *quest_name, int experience) {
     if (actions == NULL || actions->game == NULL || actions->quests == NULL ||
         experience < 0) {
@@ -395,7 +339,7 @@ int game_complete(game_actions *actions, const char *quest_name, int experience)
         return 0;
     }
 
-    if (!add_experience(actions->game, experience)) {
+    if (!game_add_experience(actions->game, experience)) {
         return 0;
     }
 

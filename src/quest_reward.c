@@ -216,27 +216,6 @@ static int add_reward_from_catalog(
     return game_add_item(game, name, count, ITEM_MISC, 0, 0, 0, 0, 0, 0);
 }
 
-static int xp_needed_for_level(int level) {
-    static const int table[10] = {
-        0,
-        80,   /* 1 → 2 */
-        110,  /* 2 → 3 */
-        150,  /* 3 → 4 */
-        200,  /* 4 → 5 */
-        260,  /* 5 → 6 */
-        330,  /* 6 → 7 */
-        410,  /* 7 → 8 */
-        500,  /* 8 → 9 */
-        600   /* 9 → 10 */
-    };
-
-    if (level < 1 || level > 9) {
-        return 0;
-    }
-
-    return table[level];
-}
-
 int quest_reward_apply(
     const quest_reward *reward,
     game_state *game,
@@ -269,27 +248,9 @@ int quest_reward_apply(
         }
     }
 
-    copy.experience += reward->experience;
-
-    while (copy.level < 10 &&
-           copy.experience >= xp_needed_for_level(copy.level)) {
-        copy.experience -= xp_needed_for_level(copy.level);
-        copy.level++;
-        copy.max_health += 15;
-        copy.attack += 1;
-        copy.defense += 1;
-        if (copy.level % 2 == 0) {
-            copy.initiative += 1;
-        }
-        if (copy.level % 3 == 0) {
-            copy.luck += 1;
-        }
-        copy.health = copy.max_health;
-        
-        printf("\n");
-        printf("------НОВЫЙ УРОВЕНЬ: %-2d------\n", copy.level);
-        printf("------HP+15  ATK+1  DEF+1------\n");
-        printf("\n");
+    if (!game_add_experience(&copy, reward->experience)) {
+        game_free(&copy);
+        return 0;
     }
 
     game_item *old_items = game->items;

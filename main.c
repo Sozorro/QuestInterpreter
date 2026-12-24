@@ -15,137 +15,12 @@
 #include "game_actions.h"
 #include "quest_loader.h"
 #include "save.h"
+#include "ui_input.h"
 
 #define NAME_SIZE 256
 #define SAVE_FILE "save.dat"
 
 #define CLEAR_SCREEN "\033[2J\033[H"   // очистить экран и вернуть курсор в левый верхний угол
-
-static int read_line(void *context, char *buffer, size_t size) {
-    FILE *input = context;
-
-    if (fgets(buffer, (int)size, input) == NULL) {
-        return 0;
-    }
-
-    buffer[strcspn(buffer, "\r\n")] = '\0';
-    return 1;
-}
-
-static game_input_result read_game_choice(void *context, const char *prompt, int *choice) {
-    char input[NAME_SIZE];
-    char *end;
-    long value;
-
-    if (choice == NULL) {
-        return GAME_INPUT_INVALID;
-    }
-
-    printf("%s", prompt);
-
-    if (!read_line(context, input, sizeof(input))) {
-        return GAME_INPUT_EOF;
-    }
-
-    char *start = input;
-
-    while (*start == ' ' || *start == '\t') {
-        start++;
-    }
-
-    end = start + strlen(start);
-
-    while (end > start && (end[-1] == ' ' || end[-1] == '\t')) {
-        end--;
-    }
-
-    *end = '\0';
-
-    if (strcasecmp(start, "e") == 0 ||
-        strcasecmp(start, "exit") == 0) {
-        return GAME_INPUT_EXIT;
-    }
-
-    if (*start == '\0') {
-        printf("Некорректный ввод.\n");
-        return GAME_INPUT_INVALID;
-    }
-
-    value = strtol(start, &end, 10);
-
-    if (end == start || *end != '\0' ||
-        value < INT_MIN || value > INT_MAX) {
-        printf("Введите целое число.\n");
-        return GAME_INPUT_INVALID;
-    }
-
-    *choice = (int)value;
-    return GAME_INPUT_VALUE;
-}
-
-static int read_number(const char *prompt, int *number) {
-    char input[NAME_SIZE];
-    char *end;
-    long value;
-
-    printf("%s", prompt);
-
-    if (!read_line(stdin, input, sizeof(input))) {
-        return 0;
-    }
-
-    value = strtol(input, &end, 10);
-
-    while (*end == ' ' || *end == '\t') {
-        end++;
-    }
-
-    if (end == input || *end != '\0' || value < 0 || value > INT_MAX) {
-        printf("Введите неотрицательное целое число.\n");
-        return 0;
-    }
-
-    *number = (int)value;
-    return 1;
-}
-
-static int ask_filename(char *buf, size_t size) {
-    for (;;) {
-        printf("\nВведите имя файла (или e/exit для выхода): \n");
-
-        if (fgets(buf, (int)size, stdin) == NULL) {
-            return 0;
-        }
-
-        buf[strcspn(buf, "\r\n")] = '\0';
-
-        char *start = buf;
-
-        while (*start == ' ' || *start == '\t') {
-            start++;
-        }
-
-        char *end = start + strlen(start);
-
-        while (end > start && (end[-1] == ' ' || end[-1] == '\t')) {
-            end--;
-        }
-
-        *end = '\0';
-
-        if (start != buf) {
-            memmove(buf, start, strlen(start) + 1);
-        }
-
-        if (strcasecmp(buf, "e") == 0 || strcasecmp(buf, "exit") == 0) {
-            return 0;
-        }
-
-        if (buf[0] != '\0') {
-            return 1;
-        }
-    }
-}
 
 static char *read_file(FILE *f) {
     if (fseek(f, 0, SEEK_END) != 0) {
@@ -291,61 +166,6 @@ static int match_condition_failed(const quest_progress *quest, const void *ctx) 
     return quest->status == QUEST_AVAILABLE && !quest_check_requirements(quest, game);
 }
 
-static int read_choice(const char *prompt, int min, int max, int *choice) {
-    char input[NAME_SIZE];
-    char *end;
-    long value;
-
-    printf("%s", prompt);
-
-    if (!read_line(stdin, input, sizeof(input))) {
-        return 0;
-    }
-
-    char *start = input;
-
-    while (*start == ' ' || *start == '\t') {
-        start++;
-    }
-
-    end = start + strlen(start);
-
-    while (end > start && (end[-1] == ' ' || end[-1] == '\t')) {
-        end--;
-    }
-
-    *end = '\0';
-
-    if (strcasecmp(start, "e") == 0 || strcasecmp(start, "exit") == 0) {
-        if (choice != NULL) {
-            *choice = 0;
-        }
-        return 0;
-    }
-
-    if (*start == '\0') {
-        printf("Некорректный выбор.\n");
-        return -1;
-    }
-
-    value = strtol(start, &end, 10);
-
-    while (*end == ' ' || *end == '\t') {
-        end++;
-    }
-
-    if (end == start || *end != '\0' || value < min || value > max) {
-        printf("Некорректный выбор.\n");
-        return -1;
-    }
-
-    if (choice != NULL) {
-        *choice = (int)value;
-    }
-
-    return 1;
-}
-
 static void print_help(void) {
     printf(CLEAR_SCREEN);
     printf("\n=== ПОМОЩЬ ===\n");
@@ -353,13 +173,6 @@ static void print_help(void) {
     printf("help  - показать эту справку\n");
     printf("exit / e  - выйти из игры\n");
     printf("\nДля просмотра игровых возможностей используйте MENU.\n");
-}
-
-// Нужна, чтобы сообщение о результате действия не стиралось сразу CLEAR_SCREEN.
-static int wait_enter(void) {
-    printf("\nНажмите Enter, чтобы продолжить...");
-    char buffer[NAME_SIZE];
-    return read_line(stdin, buffer, sizeof(buffer));
 }
 
 static void quests_menu(quest_list *quests, game_state *game) {
@@ -375,14 +188,14 @@ static void quests_menu(quest_list *quests, game_state *game) {
         printf("5. Отменённые квесты\n");
         printf("0. Назад\n");
 
-        int result = read_choice("Выбор: ", 0, 5, &choice);
+        int result = ui_read_choice("Выбор: ", 0, 5, &choice);
 
         if (result == 0) {
             return;
         }
 
         if (result < 0) {
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -430,7 +243,7 @@ category_view:;
         if (count == 0) {
             printf("\nКвестов в этой категории нет.\n");
 
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -439,14 +252,14 @@ category_view:;
         quest_menu_print_indexed(stdout, quests, match, ctx);
 
         int pick;
-        int pick_result = read_choice("Квест (0 — назад к категориям): ", 0, count, &pick);
+        int pick_result = ui_read_choice("Квест (0 — назад к категориям): ", 0, count, &pick);
 
         if (pick_result == 0) {
             continue;
         }
 
         if (pick_result < 0) {
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -466,7 +279,7 @@ category_view:;
 
         if (choice == 4) {
             //printf("0. Назад к категориям\n");
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -509,14 +322,14 @@ category_view:;
         }
 
         int action;
-        int action_result = read_choice("Выбор: ", 0, action_count, &action);
+        int action_result = ui_read_choice("Выбор: ", 0, action_count, &action);
 
         if (action_result == 0) {
             continue;
         }
 
         if (action_result < 0) {
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -542,7 +355,7 @@ category_view:;
                     }
                 } else if (quest->status == QUEST_ACTIVE && action == 2) {
                     int amount;
-                    if (read_number("Количество прогресса: ", &amount) &&
+                    if (ui_read_number("Количество прогресса: ", &amount) &&
                         quest_advance(quests, quest->name, amount)) {
                         printf("Прогресс обновлён.\n");
                     } else {
@@ -574,7 +387,7 @@ category_view:;
                     }
                 } else if (action == 2) {
                 int amount;
-                    if (read_number("Количество прогресса: ", &amount) &&
+                    if (ui_read_number("Количество прогресса: ", &amount) &&
                         quest_advance(quests, quest->name, amount)) {
                         printf("Прогресс обновлён.\n");
                     } else {
@@ -592,7 +405,7 @@ category_view:;
                 break;
         }
 
-        if (!wait_enter()) { 
+        if (!ui_wait_enter()) { 
             return; 
         }
         printf(CLEAR_SCREEN);
@@ -677,14 +490,14 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
 
         printf("0. Назад\n");
 
-        int result = read_choice("Выбор: ", 0, 3, &choice);
+        int result = ui_read_choice("Выбор: ", 0, 3, &choice);
 
         if (result == 0) {
             return;
         }
 
         if (result < 0) {
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -721,7 +534,7 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
                 printf("0. Назад\n");
 
                 int selected = 0;
-                int pick_result = read_choice(
+                int pick_result = ui_read_choice(
                     "Выберите монстра: ", 0, count, &selected);
 
                 if (pick_result == 0) {
@@ -729,7 +542,7 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
                 }
 
                 if (pick_result < 0) {
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     break;
@@ -793,7 +606,7 @@ static void actions_menu(game_actions *actions, quest_list *quests) {
             }
         }
 
-        if (!wait_enter()) {
+        if (!ui_wait_enter()) {
             return;
         }
     }
@@ -882,7 +695,7 @@ static void inventory_menu(game_state *game) {
         if (game->items == NULL) {
             printf("Пусто.\n");
             printf("0. Назад\n");
-            int result = read_choice("Выбор: ", 0, 0, &choice);
+            int result = ui_read_choice("Выбор: ", 0, 0, &choice);
             (void)result;
             return;
         }
@@ -913,14 +726,14 @@ static void inventory_menu(game_state *game) {
 
         printf("0. Назад\n");
 
-        int result = read_choice("Осмотреть предмет: ", 0, count, &choice);
+        int result = ui_read_choice("Осмотреть предмет: ", 0, count, &choice);
 
         if (result == 0) {
             return;
         }
 
         if (result < 0) {
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -961,14 +774,14 @@ static void inventory_menu(game_state *game) {
         printf("0. Назад к списку\n");
 
         int action;
-        int ar = read_choice("Действие: ", 0, action_count, &action);
+        int ar = ui_read_choice("Действие: ", 0, action_count, &action);
 
         if (ar == 0) {
                     continue;
                 }
 
                 if (ar < 0) {
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     continue;
@@ -1017,7 +830,7 @@ static void inventory_menu(game_state *game) {
             }
         }
 
-        if (!wait_enter()) {
+        if (!ui_wait_enter()) {
             return;
         }
     }
@@ -1034,14 +847,14 @@ static void shop_menu(game_state *game, quest_list *quests) {
         printf("2. Продать\n");
         printf("0. Назад\n");
 
-        int result = read_choice("Выбор: ", 0, 2, &choice);
+        int result = ui_read_choice("Выбор: ", 0, 2, &choice);
 
         if (result == 0) {
             return;
         }
 
         if (result < 0) {
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -1055,7 +868,7 @@ static void shop_menu(game_state *game, quest_list *quests) {
             for (;;) {
                 if (quests->items == NULL) {
                     printf("В каталоге нет товаров.\n");
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     break;
@@ -1080,14 +893,14 @@ static void shop_menu(game_state *game, quest_list *quests) {
                 printf("0. Назад\n");
 
                 int pick;
-                int pr = read_choice("Осмотреть товар: ", 0, count, &pick);
+                int pr = ui_read_choice("Осмотреть товар: ", 0, count, &pick);
 
                 if (pr == 0) {
                     break;
                 }
 
                 if (pr < 0) {
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     continue;
@@ -1103,14 +916,14 @@ static void shop_menu(game_state *game, quest_list *quests) {
                 printf("0. Назад к списку\n");
 
                 int action;
-                int ar = read_choice("Действие: ", 0, 1, &action);
+                int ar = ui_read_choice("Действие: ", 0, 1, &action);
 
                 if (ar == 0) {
                     continue;
                 }
 
                 if (ar < 0) {
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     continue;
@@ -1134,7 +947,7 @@ static void shop_menu(game_state *game, quest_list *quests) {
                            item->name, item->price, game->gold);
                 }
 
-                if (!wait_enter()) {
+                if (!ui_wait_enter()) {
                     return;
                 }
             }
@@ -1142,7 +955,7 @@ static void shop_menu(game_state *game, quest_list *quests) {
             for (;;) {
                 if (game->items == NULL) {
                     printf("Инвентарь пуст.\n");
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     break;
@@ -1167,14 +980,14 @@ static void shop_menu(game_state *game, quest_list *quests) {
                 printf("0. Назад\n");
 
                 int pick;
-                int pr = read_choice("Осмотреть предмет: ", 0, count, &pick);
+                int pr = ui_read_choice("Осмотреть предмет: ", 0, count, &pick);
 
                 if (pr == 0) {
                     break;
                 }
 
                 if (pr < 0) {
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     continue;
@@ -1190,14 +1003,14 @@ static void shop_menu(game_state *game, quest_list *quests) {
                 printf("0. Назад к списку\n");
 
                 int action;
-                int ar = read_choice("Действие: ", 0, 1, &action);
+                int ar = ui_read_choice("Действие: ", 0, 1, &action);
 
                 if (ar == 0) {
                     continue;
                 }
 
                 if (ar < 0) {
-                    if (!wait_enter()) {
+                    if (!ui_wait_enter()) {
                         return;
                     }
                     continue;
@@ -1219,7 +1032,7 @@ static void shop_menu(game_state *game, quest_list *quests) {
                            name_copy, sell, game->gold);
                 }
 
-                if (!wait_enter()) {
+                if (!ui_wait_enter()) {
                     return;
                 }
             }
@@ -1242,14 +1055,14 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
         printf("7. Загрузить игру\n");
         printf("0. Назад\n");
 
-        int result = read_choice("Выбор: ", 0, 7, &choice);
+        int result = ui_read_choice("Выбор: ", 0, 7, &choice);
 
         if (result == 0) {
             return;
         }
 
         if (result < 0) {
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 return;
             }
             continue;
@@ -1270,7 +1083,7 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
 
             case 3:
                 game_actions_print(stdout, actions);
-                if (!wait_enter()) {
+                if (!ui_wait_enter()) {
                     return;
                 }
                 break;
@@ -1289,7 +1102,7 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
                 } else {
                     printf("Не удалось сохранить игру.\n");
                 }
-                if (!wait_enter()) {
+                if (!ui_wait_enter()) {
                     return;
                 }
                 break;
@@ -1300,13 +1113,13 @@ static void main_menu(game_state *game, quest_list *quests, game_actions *action
                 } else {
                     printf("Не удалось загрузить сохранение.\n");
                 }
-                if (!wait_enter()) {
+                if (!ui_wait_enter()) {
                     return;
                 }
                 break;
         }
         
-        //if (!wait_enter()) {
+        //if (!ui_wait_enter()) {
         //    return;
         //}
     }
@@ -1446,7 +1259,7 @@ static int game_menu(const char *filename) {
         }
     }
 
-    game_actions_init(&actions, &game, &quests, read_game_choice, stdin);
+    game_actions_init(&actions, &game, &quests, ui_read_game_choice, stdin);
     srand((unsigned)time(NULL));
 
     printf("\nИгра запущена!\n");
@@ -1458,7 +1271,7 @@ static int game_menu(const char *filename) {
 
         printf("\n> ");
 
-        if (!read_line(stdin, input, sizeof(input))) {
+        if (!ui_read_line(stdin, input, sizeof(input))) {
             break;
         }
 
@@ -1496,7 +1309,7 @@ static int game_menu(const char *filename) {
         else {
             printf("\nНеизвестная команда: %s\n", start);
             printf("Введите help для просмотра команд.\n");
-            if (!wait_enter()) {
+            if (!ui_wait_enter()) {
                 break;
             }
         }
@@ -1530,7 +1343,7 @@ int main(int argc, char **argv) {
     } else if (argc > 1) {
         snprintf(filename, sizeof(filename), "%s", argv[1]);
     } else {
-        if (!ask_filename(filename, sizeof(filename))) {
+        if (!ui_ask_filename(filename, sizeof(filename))) {
             return 0;
         }
     }
@@ -1541,7 +1354,7 @@ int main(int argc, char **argv) {
         printf("Не удалось открыть файл: %s\n", filename);
         printf("Попробуйте ещё раз.\n");
 
-        if (!ask_filename(filename, sizeof(filename))) {
+        if (!ui_ask_filename(filename, sizeof(filename))) {
             return 0;
         }
 

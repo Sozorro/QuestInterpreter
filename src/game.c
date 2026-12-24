@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <limits.h>
 
 static char *copy_text(const char *text) {
     if (text == NULL) {
@@ -397,6 +398,42 @@ int game_xp_to_next(const game_state *game) {
     }
 
     return xp_needed_for_level(game->level);
+}
+
+int game_add_experience(game_state *game, int experience) {
+    if (game == NULL || experience < 0 || game->level < 1 ||
+        game->level > 10 || game->experience < 0 ||
+        game->experience > INT_MAX - experience) {
+        return 0;
+    }
+
+    game->experience += experience;
+
+    while (game->level < 10 &&
+           game->experience >= xp_needed_for_level(game->level)) {
+        game->experience -= xp_needed_for_level(game->level);
+        game->level++;
+        game->max_health += 15;
+        game->attack += 1;
+        game->defense += 1;
+
+        if (game->level % 2 == 0) {
+            game->initiative += 1;
+        }
+
+        if (game->level % 3 == 0) {
+            game->luck += 1;
+        }
+
+        game->health = game->max_health;
+
+        printf("\n");
+        printf("------НОВЫЙ УРОВЕНЬ: %-2d----\n", game->level);
+        printf("------HP+15  ATK+1  DEF+1------\n");
+        printf("\n");
+    }
+
+    return 1;
 }
 
 int game_add_gold(game_state *game, int amount) {
