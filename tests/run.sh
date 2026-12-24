@@ -1,4 +1,3 @@
-
 #!/bin/sh
 
 set -eu
@@ -58,70 +57,77 @@ do
     echo "PASS: $NAME"
 done
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/scanner/eof_repeat.c src/scan.c -o "$EOF_TEST"
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/engine \
+    tests/scanner/eof_repeat.c src/engine/scan.c -o "$EOF_TEST"
 
 "$EOF_TEST"
 echo "PASS: eof_repeat"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/parser/structure.c src/parser.c src/scan.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/engine \
+    tests/parser/structure.c src/engine/parser.c src/engine/scan.c src/engine/ast.c \
     -o "$PARSER_TEST"
 
 "$PARSER_TEST"
 echo "PASS: parser_structure"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/parser/errors.c src/parser.c src/scan.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/engine \
+    tests/parser/errors.c src/engine/parser.c src/engine/scan.c src/engine/ast.c \
     -o "$ERROR_TEST"
 
 "$ERROR_TEST" 2> "$ERROR_LOG"
 echo "PASS: parser_errors"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/script/commands.c src/script.c src/parser.c src/scan.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/engine \
+    tests/script/commands.c src/engine/script.c src/engine/parser.c \
+    src/engine/scan.c src/engine/ast.c \
     -o "$SCRIPT_TEST"
 
 "$SCRIPT_TEST" 2> "$ERROR_LOG"
 echo "PASS: script_commands"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/vm/execute.c src/vm.c src/game.c src/script.c src/parser.c src/scan.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/engine -Isrc/game -Isrc/engine \
+    tests/vm/execute.c src/engine/vm.c src/game/game.c \
+    src/engine/script.c src/engine/parser.c src/engine/scan.c src/engine/ast.c \
     -o "$VM_TEST"
 
 "$VM_TEST"
 echo "PASS: vm_execute"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/quest_state.c src/quest_state.c src/quest_reward.c src/game.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/quest_state.c src/game/quest_state.c src/game/quest_reward.c src/game/game.c \
     -o "$QUEST_STATE_TEST"
 
 "$QUEST_STATE_TEST"
 echo "PASS: quest_state"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/quest_menu.c src/quest_menu.c src/quest_state.c src/quest_reward.c src/game.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/quest_menu.c src/game/quest_menu.c src/game/quest_state.c \
+    src/game/quest_reward.c src/game/game.c \
     -o "$QUEST_MENU_TEST"
 
 "$QUEST_MENU_TEST"
 echo "PASS: quest_menu"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/game_actions.c src/game_actions.c src/quest_state.c src/quest_reward.c src/game.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/game_actions.c src/game/game_actions.c src/game/quest_state.c \
+    src/game/quest_reward.c src/game/game.c \
     -o "$GAME_ACTIONS_TEST"
 
 "$GAME_ACTIONS_TEST"
 echo "PASS: game_actions"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/quest_loader.c src/quest_loader.c src/quest_state.c src/quest_reward.c \
-    src/parser.c src/scan.c src/game.c -o "$QUEST_LOADER_TEST"
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/engine -Isrc/game -Isrc/engine \
+    tests/game/quest_loader.c src/game/quest_loader.c src/game/quest_state.c \
+    src/game/quest_reward.c src/engine/parser.c src/engine/scan.c \
+    src/engine/ast.c src/game/game.c \
+    -o "$QUEST_LOADER_TEST"
 
 "$QUEST_LOADER_TEST"
 echo "PASS: quest_loader"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/save_load.c src/save.c src/quest_state.c src/quest_reward.c src/game.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/save_load.c src/game/save.c src/game/quest_state.c \
+    src/game/quest_reward.c src/game/game.c \
     -o "$SAVE_TEST"
 
 "$SAVE_TEST"
@@ -148,37 +154,41 @@ fi
 
 echo "PASS: game_loader"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/save_errors.c src/save.c src/quest_state.c src/quest_reward.c src/game.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/save_errors.c src/game/save.c src/game/quest_state.c \
+    src/game/quest_reward.c src/game/game.c \
     -o "$SAVE_ERRORS_TEST"
 
 "$SAVE_ERRORS_TEST"
 echo "PASS: save_errors"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/quest_reward.c src/quest_reward.c src/quest_state.c src/game.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/quest_reward.c src/game/quest_reward.c \
+    src/game/quest_state.c src/game/game.c \
     -o "$REWARD_TEST"
 
 "$REWARD_TEST"
 echo "PASS: quest_reward"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/quest_reward_flow.c src/game_actions.c src/quest_state.c \
-    src/quest_reward.c src/game.c -o "$REWARD_FLOW_TEST"
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/quest_reward_flow.c src/game/game_actions.c \
+    src/game/quest_state.c src/game/quest_reward.c src/game/game.c \
+    -o "$REWARD_FLOW_TEST"
 
 "$REWARD_FLOW_TEST"
 echo "PASS: quest_reward_flow"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/repeatable.c \
-    src/game.c src/quest_state.c src/quest_reward.c src/save.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/repeatable.c src/game/game.c src/game/quest_state.c \
+    src/game/quest_reward.c src/game/save.c \
     -o "$REPEATABLE_TEST"
 
 "$REPEATABLE_TEST"
 echo "PASS: repeatable"
 
-gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/equipment.c src/game.c src/quest_state.c src/quest_reward.c src/save.c \
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc/game -Isrc/engine \
+    tests/game/equipment.c src/game/game.c src/game/quest_state.c \
+    src/game/quest_reward.c src/game/save.c \
     -o "$EQUIP_TEST"
 
 "$EQUIP_TEST"

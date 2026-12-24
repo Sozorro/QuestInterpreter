@@ -12,7 +12,7 @@ int quest_runner_run(const char *text) {
 
     if (ast == NULL || errors > 0) {
         fprintf(stderr, "Не удалось разобрать структуру квеста.\n");
-        parser_free(ast);
+        ast_file_free(ast);
         return 1;
     }
 
@@ -21,7 +21,7 @@ int quest_runner_run(const char *text) {
     if (script == NULL || errors > 0) {
         fprintf(stderr, "Не удалось разобрать команды квеста.\n");
         script_free(script);
-        parser_free(ast);
+        ast_file_free(ast);
         return 1;
     }
 
@@ -36,7 +36,7 @@ int quest_runner_run(const char *text) {
 
     vm_free(&state);
     script_free(script);
-    parser_free(ast);
+    ast_file_free(ast);
 
     return success && errors == 0 ? 0 : 1;
 }

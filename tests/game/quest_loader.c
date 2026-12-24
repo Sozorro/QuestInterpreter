@@ -118,7 +118,7 @@ int main(void) {
 
     game_free(&game);
     quest_list_free(&quests);
-    parser_free(file);
+    ast_file_free(file);
 
     return 0;
 }

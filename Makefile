@@ -1,18 +1,31 @@
 CC       = gcc
 CFLAGS   = -Wall -Wextra -Wpedantic -std=c11
-CPPFLAGS = -Isrc
+CPPFLAGS = -Isrc/engine -Isrc/game -Isrc/session -Isrc/io -Isrc/ui -Isrc/app
 TARGET   = compile_quest
 BUILD    = build
 
-
-SRCS = main.c src/scan.c src/parser.c src/script.c \
-       src/game.c src/vm.c src/quest_state.c src/quest_menu.c \
-       src/game_actions.c src/quest_loader.c src/save.c \
-       src/quest_reward.c src/ui_input.c \
-       src/ui/quests_menu.c src/ui/actions_menu.c \
-       src/ui/inventory_menu.c src/ui/main_menu.c \
-	   src/file_utils.c src/game_session.c \
-	   src/quest_runner.c src/scan_output.c
+SRCS = src/app/main.c \
+       src/engine/ast.c \
+       src/engine/scan.c \
+       src/engine/parser.c \
+       src/engine/script.c \
+       src/engine/vm.c \
+       src/engine/quest_runner.c \
+       src/engine/scan_output.c \
+       src/game/game.c \
+       src/game/quest_state.c \
+       src/game/game_actions.c \
+       src/game/quest_loader.c \
+       src/game/quest_reward.c \
+       src/game/quest_menu.c \
+       src/game/save.c \
+       src/session/game_session.c \
+       src/io/file_utils.c \
+       src/ui/ui_input.c \
+       src/ui/quests_menu.c \
+       src/ui/actions_menu.c \
+       src/ui/inventory_menu.c \
+       src/ui/main_menu.c
 
 OBJS = $(SRCS:%.c=$(BUILD)/%.o)
 DEPS = $(OBJS:.o=.d)

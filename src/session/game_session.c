@@ -11,7 +11,7 @@
 #include "game_actions.h"
 #include "quest_loader.h"
 #include "ui_input.h"
-#include "ui/main_menu.h"
+#include "main_menu.h"
 
 #define NAME_SIZE 256
 #define CLEAR_SCREEN "\033[2J\033[H"
@@ -61,7 +61,7 @@ int game_session_run(const char *filename) {
 
         if (ast == NULL || errors > 0) {
             fprintf(stderr, "Ошибка разбора файла квестов.\n");
-            parser_free(ast);
+            ast_file_free(ast);
             free(text);
             quest_list_free(&quests);
             game_free(&game);
@@ -72,7 +72,7 @@ int game_session_run(const char *filename) {
 
         if (loaded < 0) {
             fprintf(stderr, "Не удалось загрузить квесты из файла.\n");
-            parser_free(ast);
+            ast_file_free(ast);
             free(text);
             quest_list_free(&quests);
             game_free(&game);
@@ -216,7 +216,7 @@ int game_session_run(const char *filename) {
         }
     }
 
-    parser_free(ast);
+    ast_file_free(ast);
     free(text);
     quest_list_free(&quests);
     game_free(&game);

@@ -37,13 +37,13 @@ int main(void)
 
     if (file == NULL || errors != 0) {
         printf("FAIL: parser обнаружил ошибки\n");
-        parser_free(file);
+        ast_file_free(file);
         return 1;
     }
 
     if (file->quests == NULL || file->quests->next != NULL) {
         printf("FAIL: неверное количество квестов\n");
-        parser_free(file);
+        ast_file_free(file);
         return 1;
     }
 
@@ -57,11 +57,11 @@ int main(void)
 
     if (count != 5) {
         printf("FAIL: ожидалось пять секций\n");
-        parser_free(file);
+        ast_file_free(file);
         return 1;
     }
 
-    parser_free(file);
+    ast_file_free(file);
 
     printf("Структура файла разобрана правильно\n");
     return 0;

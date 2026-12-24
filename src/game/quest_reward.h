@@ -2,7 +2,7 @@
 #define QUEST_REWARD_H
 
 #include "game.h"
-#include "parser.h"
+#include "ast.h"
 
 struct quest_list;
 

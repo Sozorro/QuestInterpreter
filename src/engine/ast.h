@@ -1,7 +1,6 @@
-#ifndef PARSER_H
-#define PARSER_H
+#ifndef AST_H
+#define AST_H
 
-#include <stddef.h>
 #include "scan.h"
 
 typedef struct ast_token {
@@ -33,8 +32,6 @@ typedef struct ast_file {
     ast_section *items;
 } ast_file;
 
-ast_file *parser_parse(const char *text, int *errors);
-
-void parser_free(ast_file *file);
+void ast_file_free(ast_file *file);
 
 #endif

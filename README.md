@@ -177,7 +177,7 @@ static int run_quest(const char *text) {
 
     if (ast == NULL || errors > 0) {
         fprintf(stderr, "Не удалось разобрать структуру квеста.\n");
-        parser_free(ast);
+        ast_file_free(ast);
         return 1;
     }
 
@@ -186,7 +186,7 @@ static int run_quest(const char *text) {
     if (script == NULL || errors > 0) {
         fprintf(stderr, "Не удалось разобрать команды квеста.\n");
         script_free(script);
-        parser_free(ast);
+        ast_file_free(ast);
         return 1;
     }
 
@@ -201,7 +201,7 @@ static int run_quest(const char *text) {
 
     vm_free(&state);
     script_free(script);
-    parser_free(ast);
+    ast_file_free(ast);
 
     return success && errors == 0 ? 0 : 1;
 }
@@ -642,7 +642,7 @@ static int game_menu(const char *filename) {
 
         if (ast == NULL || errors > 0) {
             fprintf(stderr, "Ошибка разбора файла квестов.\n");
-            parser_free(ast);
+            ast_file_free(ast);
             free(text);
             quest_list_free(&quests);
             game_free(&game);
@@ -653,7 +653,7 @@ static int game_menu(const char *filename) {
 
         if (loaded < 0) {
             fprintf(stderr, "Не удалось загрузить квесты из файла.\n");
-            parser_free(ast);
+            ast_file_free(ast);
             free(text);
             quest_list_free(&quests);
             game_free(&game);
@@ -753,7 +753,7 @@ static int game_menu(const char *filename) {
         }
     }
 
-    parser_free(ast);
+    ast_file_free(ast);
     free(text);
     quest_list_free(&quests);
     game_free(&game);

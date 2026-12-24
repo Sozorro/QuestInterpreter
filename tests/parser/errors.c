@@ -9,7 +9,7 @@ static int expect_error(const char *name, const char *source)
     int errors = 0;
     ast_file *file = parser_parse(source, &errors);
 
-    parser_free(file);
+    ast_file_free(file);
 
     if (errors == 0) {
         printf("FAIL: %s — ошибка не обнаружена\n", name);

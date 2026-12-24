@@ -131,7 +131,7 @@ int main(void) {
     fclose(output);
     vm_free(&state);
     script_free(script);
-    parser_free(ast);
+    ast_file_free(ast);
 
     printf("PASS: requirements\n");
     return 0;

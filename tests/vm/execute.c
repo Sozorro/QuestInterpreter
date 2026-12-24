@@ -78,7 +78,7 @@ int main(void)
     fclose(output);
     vm_free(&state);
     script_free(script);
-    parser_free(ast);
+    ast_file_free(ast);
 
     puts("PASS: vm_execute");
 

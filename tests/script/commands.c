@@ -71,7 +71,7 @@ static void test_valid_commands(void)
     assert(set->next == NULL);
 
     script_free(script);
-    parser_free(ast);
+    ast_file_free(ast);
 
     puts("PASS: valid_commands");
 }
@@ -90,7 +90,7 @@ static void test_unknown_command(void)
     assert(script == NULL);
     assert(script_errors > 0);
 
-    parser_free(ast);
+    ast_file_free(ast);
 
     puts("PASS: unknown_command");
 }
