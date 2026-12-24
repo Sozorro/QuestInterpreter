@@ -40,6 +40,8 @@ void game_init(game_state *game) {
     game->max_health = 100;
     game->attack = 1;
     game->defense = 1;
+    game->initiative = 5;
+    game->luck = 3;
     game->gold = 50;
     game->items = NULL;
     game->equipped_weapon = NULL;
@@ -362,6 +364,39 @@ void game_wear_equipment(game_state *game, int wear_weapon, int wear_armor) {
     if (wear_armor) {
         wear_one(game, &game->equipped_armor, "Броня");
     }
+}
+
+static int xp_needed_for_level(int level) {
+    static const int table[10] = {
+        0,
+        80,   /* 1 → 2 */
+        110,  /* 2 → 3 */
+        150,  /* 3 → 4 */
+        200,  /* 4 → 5 */
+        260,  /* 5 → 6 */
+        330,  /* 6 → 7 */
+        410,  /* 7 → 8 */
+        500,  /* 8 → 9 */
+        600   /* 9 → 10 */
+    };
+
+    if (level < 1 || level > 9) {
+        return 0;
+    }
+
+    return table[level];
+}
+
+int game_xp_to_next(const game_state *game) {
+    if (game == NULL || game->level < 1) {
+        return 0;
+    }
+
+    if (game->level >= 10) {
+        return 0;
+    }
+
+    return xp_needed_for_level(game->level);
 }
 
 int game_add_gold(game_state *game, int amount) {

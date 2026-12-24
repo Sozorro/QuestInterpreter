@@ -28,6 +28,8 @@ typedef struct {
     int max_health;
     int attack;
     int defense;
+    int initiative;
+    int luck;
     int gold;
     game_item *items;
     char *equipped_weapon;
@@ -65,12 +67,12 @@ int game_unequip_armor(game_state *game);
 int game_effective_attack(const game_state *game);
 int game_effective_defense(const game_state *game);
 
-/* Шанс ~1/4: уменьшить прочность экипированного оружия/брони. */
 void game_wear_equipment(game_state *game, int wear_weapon, int wear_armor);
 
 const char *item_kind_name(item_kind kind);
 
 int game_add_gold(game_state *game, int amount);
 int game_spend_gold(game_state *game, int amount);
+int game_xp_to_next(const game_state *game);
 
 #endif

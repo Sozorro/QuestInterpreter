@@ -50,7 +50,7 @@ int main(void) {
     assert(game_complete_reward(&actions, "Крысы"));
     assert(quest->status == QUEST_COMPLETED);
     assert(game.level == 2);
-    assert(game.experience == 50);
+    assert(game.experience == 70);
     assert(game_get_item(&game, "Зелье") == 2);
 
     assert(!game_complete_reward(&actions, "Крысы"));

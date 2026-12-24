@@ -74,7 +74,7 @@ int main(void) {
     assert(quest_reward_apply(&reward, &game, NULL));
 
     assert(game.level == 2);
-    assert(game.experience == 50);
+    assert(game.experience == 70);
     assert(game_get_item(&game, "Ключ") == 2);
     assert(game_get_item(&game, "Меч героя") == 1);
 

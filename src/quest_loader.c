@@ -323,7 +323,12 @@ static int finish_monster_entry(quest_list *list, const char *name, const int va
         return 0;
     }
 
-    return quest_add_monster(list, name, values[0], values[1], values[2]);
+    int experience = seen[3] ? values[3] : (values[0] / 5 + values[1]);
+    if (experience < 1) {
+        experience = 1;
+    }
+
+    return quest_add_monster(list, name, values[0], values[1], values[2], experience);
 }
 
 static int finish_item_entry(
@@ -391,8 +396,8 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
     }
 
     const char *name = NULL;
-    int values[3] = {0};
-    int seen[3] = {0};
+    int values[4] = {0};
+    int seen[4] = {0};
 
     item_kind kind = ITEM_MISC;
     int price = 0;
@@ -446,8 +451,8 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
             }
 
             name = value->text;
-            values[0] = values[1] = values[2] = 0;
-            seen[0] = seen[1] = seen[2] = 0;
+            values[0] = values[1] = values[2] = values[3] = 0;
+            seen[0] = seen[1] = seen[2] = seen[3] = 0;
             kind = ITEM_MISC;
             price = 0;
             has_price = 0;
@@ -467,6 +472,10 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
                 field = 1;
             } else if (strcasecmp(token->text, "defense") == 0) {
                 field = 2;
+            } else if (strcasecmp(token->text, "experience") == 0 ||
+                       strcasecmp(token->text, "exp") == 0 ||
+                       strcasecmp(token->text, "xp") == 0) {
+                field = 3;
             }
 
             if (name == NULL || field < 0 || seen[field] ||

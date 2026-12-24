@@ -102,7 +102,7 @@ int main(void) {
 
     assert(quest_reward_apply(&rats->reward, &game, &quests));
     assert(game.level == 2);
-    assert(game.experience == 50);
+    assert(game.experience == 70);
     assert(game_get_item(&game, "Золотая монета") == 5);
     assert(game_get_item(&game, "Зелье лечения") == 2);
 

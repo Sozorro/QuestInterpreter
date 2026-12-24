@@ -78,6 +78,8 @@ static void advance_matching_quests(game_actions *actions, quest_action_flags ac
     }
 }
 
+static int add_experience(game_state *game, int experience);
+
 int game_fight(game_actions *actions, const char *enemy_name) {
     if (actions == NULL || actions->game == NULL ||
         actions->quests == NULL || actions->read_choice == NULL ||
@@ -101,7 +103,27 @@ int game_fight(game_actions *actions, const char *enemy_name) {
 
     int enemy_health = monster->health;
 
+    int player_init = actions->game->initiative > 0 ? actions->game->initiative : 1;
+    int enemy_init = monster->attack > 0 ? monster->attack : 1;
+    int player_first = (rand() % (player_init + enemy_init)) < player_init;
+
     printf("\nНачался бой с монстром «%s»!\n", monster->name);
+    printf("Инициатива: вы %d, противник %d → ", player_init, enemy_init);
+
+    if (player_first) {
+        printf("вы ходите первым.\n");
+    } else {
+        printf("противник ходит первым!\n");
+
+        if (!damage_player(actions->game, monster->attack)) {
+            return 0;
+        }
+
+        if (actions->game->health == 0) {
+            printf("Вы проиграли бой с монстром «%s».\n", monster->name);
+            return 1;
+        }
+    }
 
     for (;;) {
         int choice = 0;
@@ -140,17 +162,40 @@ int game_fight(game_actions *actions, const char *enemy_name) {
             player_damage = 1;
         }
 
+        {
+            int luck = actions->game->luck > 0 ? actions->game->luck : 0;
+            int crit_chance = 5 + luck * 2;
+
+            if (crit_chance > 50) {
+                crit_chance = 50;
+            }
+
+            if (rand() % 100 < crit_chance) {
+                player_damage *= 2;
+                printf("Критический удар!\n");
+            }
+        }
+
         if (player_damage >= enemy_health) {
             enemy_health = 0;
         } else {
             enemy_health -= player_damage;
         }
 
-        printf("Вы нанесли %d урона. Здоровье монстра: %d/%d\n", player_damage, enemy_health, monster->health);
+        printf("Вы нанесли %d урона. Здоровье монстра: %d/%d\n",
+               player_damage, enemy_health, monster->health);
         game_wear_equipment(actions->game, 1, 0);
 
         if (enemy_health == 0) {
             printf("Победа! Монстр «%s» побеждён!\n", monster->name);
+
+            if (monster->experience > 0) {
+                printf("Получено опыта: %d\n", monster->experience);
+                if (!add_experience(actions->game, monster->experience)) {
+                    return 0;
+                }
+            }
+
             advance_matching_quests(actions, QUEST_ACTION_FIGHT, monster->name);
             return 1;
         }
@@ -250,7 +295,27 @@ int game_guess(game_actions *actions, int answer) {
         }
 
         if (guess != answer) {
-            printf("Неверно! Попробуйте ещё раз.\n");
+            printf("Неверно!\n");
+
+            {
+                int luck = actions->game->luck > 0 ? actions->game->luck : 0;
+                int hint_chance = luck * 10;
+
+                if (hint_chance > 90) {
+                    hint_chance = 90;
+                }
+
+                if (rand() % 100 < hint_chance) {
+                    if (guess < answer) {
+                        printf("Подсказка удачи: загаданное число больше.\n");
+                    } else {
+                        printf("Подсказка удачи: загаданное число меньше.\n");
+                    }
+                } else {
+                    printf("Попробуйте ещё раз.\n");
+                }
+            }
+
             continue;
         }
 
@@ -265,19 +330,54 @@ int game_guess(game_actions *actions, int answer) {
     }
 }
 
+static int xp_needed_for_level(int level) {
+    static const int table[10] = {
+        0,
+        80,   /* 1 → 2 */
+        110,  /* 2 → 3 */
+        150,  /* 3 → 4 */
+        200,  /* 4 → 5 */
+        260,  /* 5 → 6 */
+        330,  /* 6 → 7 */
+        410,  /* 7 → 8 */
+        500,  /* 8 → 9 */
+        600   /* 9 → 10 */
+    };
+
+    if (level < 1 || level > 9) {
+        return 0;
+    }
+
+    return table[level];
+}
+
 static int add_experience(game_state *game, int experience) {
     if (game == NULL || experience < 0 || game->level < 1 ||
-        game->level > 5 || game->experience < 0 ||
+        game->level > 10 || game->experience < 0 ||
         game->experience > INT_MAX - experience) {
         return 0;
     }
 
     game->experience += experience;
 
-    while (game->level < 5 && game->experience >= game->level * 100) {
-        game->experience -= game->level * 100;
+    while (game->level < 10 &&
+           game->experience >= xp_needed_for_level(game->level)) {
+        game->experience -= xp_needed_for_level(game->level);
         game->level++;
-        printf("Новый уровень: %d\n", game->level);
+        game->max_health += 15;
+        game->attack += 1;
+        game->defense += 1;
+        if (game->level % 2 == 0) {
+            game->initiative += 1;
+        }
+        if (game->level % 3 == 0) {
+            game->luck += 1;
+        }
+        game->health = game->max_health;
+        printf("\n");
+        printf("------НОВЫЙ УРОВЕНЬ: %-2d----\n", game->level);
+        printf("------HP+15  ATK+1  DEF+1------\n");
+        printf("\n");
     }
 
     return 1;
@@ -338,7 +438,17 @@ void game_actions_print(FILE *output, const game_actions *actions) {
     }
 
     fprintf(output, "Уровень: %d\n", actions->game->level);
-    fprintf(output, "Опыт: %d\n", actions->game->experience);
+
+    {
+        int need = game_xp_to_next(actions->game);
+
+        if (need <= 0) {
+            fprintf(output, "Опыт: %d (макс. уровень)\n", actions->game->experience);
+        } else {
+            fprintf(output, "Опыт: %d/%d\n", actions->game->experience, need);
+        }
+    }
+
     fprintf(output, "Золото: %d\n", actions->game->gold);
     fprintf(output, "Здоровье: %d/%d\n",
             actions->game->health, actions->game->max_health);
@@ -346,6 +456,8 @@ void game_actions_print(FILE *output, const game_actions *actions) {
             actions->game->attack, game_effective_attack(actions->game));
     fprintf(output, "Защита: %d (с бронёй: %d)\n",
             actions->game->defense, game_effective_defense(actions->game));
+    fprintf(output, "Инициатива: %d\n", actions->game->initiative);
+    fprintf(output, "Удача: %d\n", actions->game->luck);
 
     if (actions->game->equipped_weapon != NULL) {
         fprintf(output, "Оружие: %s\n", actions->game->equipped_weapon);

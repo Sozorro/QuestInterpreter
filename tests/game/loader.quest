@@ -1,198 +1,525 @@
-// Тестовый квест для игрового режима:  ./compile_quest --game first.quest
+// Цепочки заданий. Опыт подобран так, что по сумме всех наград + обязательных боёв
+// можно выйти к 8 уровню, но для финала обычно нужно добить ещё пару монстров.
 
 FILE_BEGIN
 
+// ========== ГЛАВНАЯ ЦЕПОЧКА (7) ==========
+
 QUEST_BEGIN
-
     SECTION_BEGIN INFO
-        "Крысы в подвале"      // название квеста
-        "Убей 5 крыс."         // описание
-        target 5               // сколько действий до завершения
-        action fight           // тип действия: бой
+        "Шум в подвале"
+        "В подвале таверны расплодились крысы. Убей 4."
+        target 4
+        action fight
     SECTION_END INFO
-
     SECTION_BEGIN NEED
-        // пустая секция — квест доступен сразу, ничего не требуется
     SECTION_END NEED
-
     SECTION_BEGIN DO
         action fight
         target "Крыса"
-        count 5
+        count 4
     SECTION_END DO
-
-    SECTION_BEGIN GIVE
-        experience 100         // награда за выполнение
-        item "Крысиная шкура" 3
-    SECTION_END GIVE
-
-    SECTION_BEGIN END
-    SECTION_END END
-
-QUEST_END
-
-QUEST_BEGIN
-
-    SECTION_BEGIN INFO
-        "Потерянный ключ"      // название квеста
-        "Найди ключ от чердака."
-        target 1
-        action search          // тип действия: поиск предмета
-    SECTION_END INFO
-
-    SECTION_BEGIN NEED
-        // пустая секция — квест доступен сразу
-    SECTION_END NEED
-
-    SECTION_BEGIN DO
-        action search
-        target "Ключ"
-        count 1
-    SECTION_END DO
-
     SECTION_BEGIN GIVE
         experience 50
-        item "Ключ" 1
+        item "Крысиная шкура" 2
+        item "Зелье лечения" 1
     SECTION_END GIVE
-
     SECTION_BEGIN END
     SECTION_END END
-
 QUEST_END
 
 QUEST_BEGIN
-
     SECTION_BEGIN INFO
-        "Число удачи"          // название квеста
-        "Угадай число от 1 до 10."
+        "Ржавый ключ"
+        "Среди обломков в подвале должен быть старый ключ. Найди его."
         target 1
-        action guess           // тип действия: угадывание числа
+        action search
     SECTION_END INFO
-
     SECTION_BEGIN NEED
-        // пустая секция — квест доступен сразу
+        item "Крысиная шкура" >= 1
     SECTION_END NEED
+    SECTION_BEGIN DO
+        action search
+        target "Ржавый ключ"
+        count 1
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 35
+        item "Ржавый ключ" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
 
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Ремонт у кузнеца"
+        "Отнеси ржавый ключ кузнецу и забери отремонтированный."
+        target 1
+        action search
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Ржавый ключ" >= 1
+        level >= 2
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action search
+        target "Ключ от склепа"
+        count 1
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 60
+        item "Ключ от склепа" 1
+        item "Кожаный доспех" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Дверь в склеп"
+        "Открой склеп под таверной. Страж не пустит просто так."
+        target 2
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Ключ от склепа" >= 1
+        level >= 3
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Страж склепа"
+        count 2
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 90
+        item "Фрагмент печати" 1
+        item "Зелье лечения" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Печать и сундук"
+        "Собери отпечаток печати и найди древний клад."
+        target 1
+        action search
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Фрагмент печати" >= 1
+        level >= 4
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action search
+        target "Древний клад"
+        count 1
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 75
+        item "Древний клад" 1
+        item "Железный меч" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Охотники за кладом"
+        "Гоблины прознали про находку. Отбей нападение (3 гоблина)."
+        target 3
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Древний клад" >= 1
+        level >= 5
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Гоблин"
+        count 3
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 110
+        item "Гоблинский тотем" 1
+        item "Зелье лечения" 2
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Вождь подземелья"
+        "Вождь гоблинов пришёл лично. Победи его. Нужен 8 уровень."
+        target 1
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Гоблинский тотем" >= 1
+        level >= 8
+        item "Железный меч" >= 1
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Вождь гоблинов"
+        count 1
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 200
+        item "Клинок героя" 1
+        item "Латный доспех" 1
+        item "Зелье лечения" 2
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+// ========== ЦЕПОЧКА ×2: фермер ==========
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Посылка для фермера"
+        "Найди посылку, утерянную на дороге."
+        target 1
+        action search
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        level >= 2
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action search
+        target "Посылка фермера"
+        count 1
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 45
+        item "Посылка фермера" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Волки у фермы"
+        "Доставь посылку и отгони волков (2)."
+        target 2
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Посылка фермера" >= 1
+        level >= 2
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Волк"
+        count 2
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 70
+        item "Волчий клык" 2
+        item "Зелье лечения" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+// ========== ЦЕПОЧКА ×3: бандиты ==========
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Следы бандитов"
+        "Убей разведчиков на тракте (2)."
+        target 2
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        level >= 4
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Бандит"
+        count 2
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 70
+        item "Карта лагеря" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Лагерь в лесу"
+        "По карте найди лагерь и зачисти (3 бандита)."
+        target 3
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Карта лагеря" >= 1
+        level >= 5
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Бандит"
+        count 3
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 100
+        item "Знак атамана" 1
+        item "Кольчуга" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Атаман разбойников"
+        "Вызови атамана на бой."
+        target 1
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        item "Знак атамана" >= 1
+        level >= 6
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Атаман"
+        count 1
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 140
+        item "Клинок атамана" 1
+        item "Зелье лечения" 2
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
+QUEST_END
+
+// ========== РАЗОВЫЕ (3) ==========
+
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Число удачи"
+        "Угадай число у уличного фокусника (1–10)."
+        target 1
+        action guess
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+    SECTION_END NEED
     SECTION_BEGIN DO
         action guess
         target "7"
         count 1
     SECTION_END DO
-
     SECTION_BEGIN GIVE
         experience 30
+        item "Зелье лечения" 1
     SECTION_END GIVE
-
     SECTION_BEGIN END
     SECTION_END END
-
 QUEST_END
 
 QUEST_BEGIN
-
     SECTION_BEGIN INFO
-        "Доставка припасов"    // название квеста
-        "Отнеси припасы на чердак."
-        target 3
-        action fight           // тип действия: бой
-    SECTION_END INFO
-
-    SECTION_BEGIN NEED
-        item "Ключ" >= 1          // нужен предмет из квеста "Потерянный ключ"
-    SECTION_END NEED
-
-    SECTION_BEGIN DO
-        action fight
-        target "Страж чердака"
-        count 3
-    SECTION_END DO
-
-    SECTION_BEGIN GIVE
-        experience 70
-        item "Припасы" 1
-    SECTION_END GIVE
-
-    SECTION_BEGIN END
-    SECTION_END END
-
-QUEST_END
-
-QUEST_BEGIN
-
-    SECTION_BEGIN INFO
-        "В добрый путь"          // название квеста
-        "Угадай число от 1 до 10."
+        "Загадка мудреца"
+        "Мудрец загадал число. Нужен 3 уровень."
         target 1
-        action guess           // тип действия: угадывание числа
+        action guess
     SECTION_END INFO
-
     SECTION_BEGIN NEED
         level >= 3
     SECTION_END NEED
-
     SECTION_BEGIN DO
         action guess
         target "4"
         count 1
     SECTION_END DO
-
     SECTION_BEGIN GIVE
-        experience 30
+        experience 50
+        item "Амулет удачи" 1
     SECTION_END GIVE
-
     SECTION_BEGIN END
     SECTION_END END
+QUEST_END
 
+QUEST_BEGIN
+    SECTION_BEGIN INFO
+        "Охота на кабана"
+        "Кабан портит огороды. Один трофейный бой."
+        target 1
+        action fight
+    SECTION_END INFO
+    SECTION_BEGIN NEED
+        level >= 3
+        health >= 40
+    SECTION_END NEED
+    SECTION_BEGIN DO
+        action fight
+        target "Кабан"
+        count 1
+    SECTION_END DO
+    SECTION_BEGIN GIVE
+        experience 55
+        item "Кабаний клык" 1
+        item "Зелье лечения" 1
+    SECTION_END GIVE
+    SECTION_BEGIN END
+    SECTION_END END
 QUEST_END
 
 SECTION_BEGIN MONSTERS
-    name "Гоблин"
-    health 30
-    attack 7
-    defense 2
-
     name "Крыса"
-    health 10
+    health 12
     attack 3
     defense 0
+    experience 5
 
-    name "Страж чердака"
-    health 50
-    attack 12
+    name "Волк"
+    health 28
+    attack 7
+    defense 1
+    experience 10
+
+    name "Кабан"
+    health 40
+    attack 9
+    defense 2
+    experience 14
+
+    name "Гоблин"
+    health 32
+    attack 8
+    defense 2
+    experience 12
+
+    name "Бандит"
+    health 38
+    attack 10
+    defense 3
+    experience 15
+
+    name "Страж склепа"
+    health 55
+    attack 11
+    defense 4
+    experience 22
+
+    name "Атаман"
+    health 75
+    attack 14
     defense 5
+    experience 35
+
+    name "Вождь гоблинов"
+    health 110
+    attack 16
+    defense 7
+    experience 50
 SECTION_END MONSTERS
 
 SECTION_BEGIN ITEMS
-    name "Железный меч"
-    type weapon
-    price 50
-    attack 12
-    durability 100
-    level 3
+    name "Крысиная шкура"
+    type misc
+    price 8
 
-    name "Кожаный доспех"
-    type armor
-    price 40
-    defense 5
-    durability 80
-    level 2
+    name "Ржавый ключ"
+    type misc
+    price 5
+
+    name "Ключ от склепа"
+    type misc
+    price 15
+
+    name "Фрагмент печати"
+    type misc
+    price 20
+
+    name "Древний клад"
+    type misc
+    price 80
+
+    name "Гоблинский тотем"
+    type misc
+    price 25
+
+    name "Посылка фермера"
+    type misc
+    price 10
+
+    name "Волчий клык"
+    type misc
+    price 12
+
+    name "Карта лагеря"
+    type misc
+    price 5
+
+    name "Знак атамана"
+    type misc
+    price 30
+
+    name "Кабаний клык"
+    type misc
+    price 15
+
+    name "Амулет удачи"
+    type misc
+    price 60
 
     name "Зелье лечения"
     type potion
     price 15
-    heal 30
+    heal 35
 
-    name "Крысиная шкура"
-    type misc
-    price 10
+    name "Кожаный доспех"
+    type armor
+    price 35
+    defense 4
+    durability 70
+    level 2
 
-    name "Ключ"
-    type misc
-    price 5
+    name "Кольчуга"
+    type armor
+    price 55
+    defense 7
+    durability 90
+    level 4
 
-    name "Припасы"
-    type misc
-    price 15
+    name "Латный доспех"
+    type armor
+    price 95
+    defense 11
+    durability 120
+    level 7
+
+    name "Железный меч"
+    type weapon
+    price 45
+    attack 10
+    durability 90
+    level 4
+
+    name "Клинок атамана"
+    type weapon
+    price 70
+    attack 14
+    durability 100
+    level 6
+
+    name "Клинок героя"
+    type weapon
+    price 110
+    attack 18
+    durability 140
+    level 7
 SECTION_END ITEMS
 
 FILE_END

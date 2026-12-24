@@ -99,7 +99,7 @@ int main(void) {
     game_actions_init(&actions, &game, &quests, test_read_choice, &input);
 
     /* Два настоящих боя с монстром из каталога. */
-    assert(quest_add_monster(&quests, "Крыса", 20, 1, 0));
+    assert(quest_add_monster(&quests, "Крыса", 20, 1, 0, 5));
     assert(quest_add(&quests, "Крысы", 2));
 
     quest = quest_find(&quests, "Крысы");
@@ -119,7 +119,7 @@ int main(void) {
 
     assert(quest->progress == 2);
     assert(quest->status == QUEST_COMPLETED);
-    assert(game.experience == 0);
+    assert(game.experience == 30);
     assert(game.level == 2);
 
     /* Несуществующий монстр не должен запускать бой. */
@@ -141,7 +141,7 @@ int main(void) {
 
     assert(quest->progress == 1);
     assert(quest->status == QUEST_COMPLETED);
-    assert(game.experience == 50);
+    assert(game.experience == 80);
 
     /* Выход из угадывания не должен засчитывать прогресс. */
     assert(quest_add(&quests, "Отмена", 1));
@@ -177,8 +177,8 @@ int main(void) {
     assert(game_get_item(&game, "Ключ") == 1);
     assert(quest->progress == 1);
     assert(quest->status == QUEST_COMPLETED);
-    assert(game.experience == 100);
-    assert(game.level == 2);
+    assert(game.experience == 20);
+    assert(game.level == 3);
     assert(game_get_item(&game, "Награда") == 1);
 
     quest_list_free(&quests);

@@ -59,6 +59,7 @@ typedef struct quest_monster {
     int health;
     int attack;
     int defense;
+    int experience;
     struct quest_monster *next;
 } quest_monster;
 
@@ -116,7 +117,7 @@ int quest_complete(quest_list *list, const char *name);
 int quest_set_description(quest_progress *quest, const char *description);
 int quest_add_action_requirement(quest_progress *quest, quest_action_flags action, const char *target, int count);
 int quest_advance_action(quest_list *list, const char *quest_name, quest_action_flags action, const char *target);
-int quest_add_monster(quest_list *list, const char *name, int health, int attack, int defense);
+int quest_add_monster(quest_list *list, const char *name, int health, int attack, int defense, int experience);
 int quest_add_item(quest_list *list, const char *name, item_kind kind, int price, int required_level, int durability, int attack, int defense, int heal);
 const quest_monster *quest_find_monster(const quest_list *list, const char *name);
 const quest_item *quest_find_item(const quest_list *list, const char *name);

@@ -114,10 +114,14 @@ static int write_player(FILE *file, const game_state *game) {
         return 0;
     }
 
-    return fprintf(file, "PLAYER %d %d %d %d %d %d %d\n",
+    if (game->initiative < 0 || game->luck < 0) {
+        return 0;
+    }
+
+    return fprintf(file, "PLAYER %d %d %d %d %d %d %d %d %d\n",
                    game->level, game->experience, game->health,
                    game->max_health, game->attack, game->defense,
-                   game->gold) >= 0;
+                   game->gold, game->initiative, game->luck) >= 0;
 }
 
 static int write_items(FILE *file, const game_state *game) {
@@ -258,7 +262,7 @@ static int write_quests(FILE *file, const quest_list *quests) {
 
 int game_save(const char *filename, const game_state *game, const quest_list *quests) {
     if (filename == NULL || game == NULL || quests == NULL ||
-        game->level < 1 || game->level > 5 || game->experience < 0 ||
+        game->level < 1 || game->level > 10 || game->experience < 0 ||
         game->health < 0 || game->max_health < 1 ||
         game->health > game->max_health || game->attack < 0 ||
         game->defense < 0) {
@@ -271,7 +275,7 @@ int game_save(const char *filename, const game_state *game, const quest_list *qu
         return 0;
     }
 
-    int success = fprintf(file, "QUEST_SAVE_6\n") >= 0 &&
+    int success = fprintf(file, "QUEST_SAVE_8\n") >= 0 &&
                   write_player(file, game) &&
                   write_items(file, game) &&
                   write_equipment(file, game) &&
@@ -301,16 +305,17 @@ static int read_line(FILE *file, char *line, size_t size) {
 
 static int read_player(FILE *file, game_state *game) {
     char line[SAVE_LINE_SIZE];
-    int values[7];
+    int values[9];
 
     if (!read_line(file, line, sizeof(line)) ||
         strncmp(line, "PLAYER ", 7) != 0 ||
-        !parse_values(line + 7, values, 7)) {
+        !parse_values(line + 7, values, 9)) {
         return 0;
     }
 
-    if (values[0] < 1 || values[0] > 5 || values[3] < 1 ||
-        values[2] > values[3] || values[6] < 0) {
+    if (values[0] < 1 || values[0] > 10 || values[3] < 1 ||
+        values[2] > values[3] || values[6] < 0 || values[7] < 0 ||
+        values[8] < 0) {
         return 0;
     }
 
@@ -321,6 +326,8 @@ static int read_player(FILE *file, game_state *game) {
     game->attack = values[4];
     game->defense = values[5];
     game->gold = values[6];
+    game->initiative = values[7];
+    game->luck = values[8];
 
     return 1;
 }
@@ -634,7 +641,7 @@ int game_load(const char *filename, game_state *game, quest_list *quests) {
     quest_list_init(&loaded_quests);
 
     char line[SAVE_LINE_SIZE];
-    int success = read_line(file, line, sizeof(line)) && strcmp(line, "QUEST_SAVE_6\n") == 0;
+    int success = read_line(file, line, sizeof(line)) && strcmp(line, "QUEST_SAVE_8\n") == 0;
 
     if (success) {
         success = read_player(file, &loaded_game);

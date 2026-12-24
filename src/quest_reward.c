@@ -1,4 +1,5 @@
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -215,13 +216,34 @@ static int add_reward_from_catalog(
     return game_add_item(game, name, count, ITEM_MISC, 0, 0, 0, 0, 0, 0);
 }
 
+static int xp_needed_for_level(int level) {
+    static const int table[10] = {
+        0,
+        80,   /* 1 → 2 */
+        110,  /* 2 → 3 */
+        150,  /* 3 → 4 */
+        200,  /* 4 → 5 */
+        260,  /* 5 → 6 */
+        330,  /* 6 → 7 */
+        410,  /* 7 → 8 */
+        500,  /* 8 → 9 */
+        600   /* 9 → 10 */
+    };
+
+    if (level < 1 || level > 9) {
+        return 0;
+    }
+
+    return table[level];
+}
+
 int quest_reward_apply(
     const quest_reward *reward,
     game_state *game,
     const struct quest_list *catalog
 ) {
     if (reward == NULL || game == NULL || reward->experience < 0 ||
-        game->level < 1 || game->level > 5 ||
+        game->level < 1 || game->level > 10 ||
         game->experience < 0 ||
         game->experience > INT_MAX - reward->experience) {
         return 0;
@@ -249,10 +271,25 @@ int quest_reward_apply(
 
     copy.experience += reward->experience;
 
-    while (copy.level < 5 &&
-           copy.experience >= copy.level * 100) {
-        copy.experience -= copy.level * 100;
+    while (copy.level < 10 &&
+           copy.experience >= xp_needed_for_level(copy.level)) {
+        copy.experience -= xp_needed_for_level(copy.level);
         copy.level++;
+        copy.max_health += 15;
+        copy.attack += 1;
+        copy.defense += 1;
+        if (copy.level % 2 == 0) {
+            copy.initiative += 1;
+        }
+        if (copy.level % 3 == 0) {
+            copy.luck += 1;
+        }
+        copy.health = copy.max_health;
+        
+        printf("\n");
+        printf("------НОВЫЙ УРОВЕНЬ: %-2d------\n", copy.level);
+        printf("------HP+15  ATK+1  DEF+1------\n");
+        printf("\n");
     }
 
     game_item *old_items = game->items;
@@ -260,6 +297,12 @@ int quest_reward_apply(
     game->items = copy.items;
     game->experience = copy.experience;
     game->level = copy.level;
+    game->max_health = copy.max_health;
+    game->health = copy.health;
+    game->attack = copy.attack;
+    game->defense = copy.defense;
+    game->initiative = copy.initiative;
+    game->luck = copy.luck;
 
     copy.items = old_items;
     game_free(&copy);

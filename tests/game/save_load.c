@@ -25,6 +25,8 @@ int main(void) {
     game.attack = 8;
     game.defense = 5;
     game.gold = 120;
+    game.initiative = 7;
+    game.luck = 4;
 
     assert(game_add_item(&game, "Ключ", 2, ITEM_MISC, 5, 0, 0, 0, 0, 0));
     assert(game_add_item(&game, "Меч героя", 1, ITEM_WEAPON, 50, 3, 80, 15, 0, 0));
@@ -68,6 +70,8 @@ int main(void) {
     assert(loaded_game.attack == 8);
     assert(loaded_game.defense == 5);
     assert(loaded_game.gold == 120);
+    assert(loaded_game.initiative == 7);
+    assert(loaded_game.luck == 4);
 
     assert(game_get_item(&loaded_game, "Ключ") == 2);
     assert(game_get_item(&loaded_game, "Меч героя") == 1);

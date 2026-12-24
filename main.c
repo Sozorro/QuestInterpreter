@@ -1412,7 +1412,7 @@ static int game_menu(const char *filename) {
         }
 
     } else {
-        if (!quest_add_monster(&quests, "Крыса", 20, 4, 1) ||
+        if (!quest_add_monster(&quests, "Крыса", 20, 4, 1, 5) ||
             !quest_add_item(&quests, "Ключ", ITEM_MISC, 1, 0, 0, 0, 0, 0) ||
             !quest_add(&quests, "Крысы", 20) ||
             !quest_add(&quests, "Ключ", 1) ||
