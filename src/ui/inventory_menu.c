@@ -189,6 +189,20 @@ void inventory_menu(game_state *game) {
         if (selected->kind == ITEM_POTION && action == 1) {
             int before = game->health;
 
+            if (selected->kind == ITEM_POTION && action == 1) {
+                int before = game->health;
+                char name_copy[256];
+
+                snprintf(name_copy, sizeof(name_copy), "%s", selected->name);
+
+                if (game_use_potion(game, name_copy)) {
+                    printf("Выпито «%s». HP: %d → %d/%d\n",
+                        name_copy, before, game->health, game->max_health);
+                } else {
+                    printf("Не удалось использовать зелье.\n");
+                }
+            }
+
             if (game_use_potion(game, selected->name)) {
                 printf("Выпито «%s». HP: %d → %d/%d\n",
                        selected->name, before, game->health, game->max_health);
