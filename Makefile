@@ -10,7 +10,8 @@ SRCS = main.c src/scan.c src/parser.c src/script.c \
        src/game_actions.c src/quest_loader.c src/save.c \
        src/quest_reward.c src/ui_input.c \
        src/ui/quests_menu.c src/ui/actions_menu.c \
-       src/ui/inventory_menu.c src/ui/main_menu.c
+       src/ui/inventory_menu.c src/ui/main_menu.c \
+	   src/file_utils.c src/game_session.c
 
 OBJS = $(SRCS:%.c=$(BUILD)/%.o)
 DEPS = $(OBJS:.o=.d)
