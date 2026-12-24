@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 #include "game_actions.h"
 
@@ -10,7 +11,43 @@ typedef struct {
     int index;
 } input_data;
 
-static game_input_result test_read_choice(void *context, const char *prompt, int *value) {
+static int encode_sequence(const char *line, int *value) {
+    if (line == NULL || value == NULL || strlen(line) != 3) {
+        return 0;
+    }
+
+    int code = 0;
+
+    for (int i = 0; i < 3; i++) {
+        int key = toupper((unsigned char)line[i]);
+
+        switch (key) {
+            case 'W':
+                code = code * 4;
+                break;
+            case 'A':
+                code = code * 4 + 1;
+                break;
+            case 'S':
+                code = code * 4 + 2;
+                break;
+            case 'D':
+                code = code * 4 + 3;
+                break;
+            default:
+                return 0;
+        }
+    }
+
+    *value = 64 + code;
+    return 1;
+}
+
+static game_input_result test_read_choice(
+    void *context,
+    const char *prompt,
+    int *value
+) {
     input_data *input = context;
     const char *line;
     char *end;
@@ -30,6 +67,10 @@ static game_input_result test_read_choice(void *context, const char *prompt, int
         return GAME_INPUT_EXIT;
     }
 
+    if (encode_sequence(line, value)) {
+        return GAME_INPUT_VALUE;
+    }
+
     parsed = strtol(line, &end, 10);
 
     if (end == line || *end != '\0') {
@@ -40,7 +81,11 @@ static game_input_result test_read_choice(void *context, const char *prompt, int
     return GAME_INPUT_VALUE;
 }
 
-static int add_reward_item(quest_reward *reward, const char *name, int count) {
+static int add_reward_item(
+    quest_reward *reward,
+    const char *name,
+    int count
+) {
     quest_reward_item *item = calloc(1, sizeof(*item));
 
     if (item == NULL) {
@@ -67,6 +112,16 @@ static int add_reward_item(quest_reward *reward, const char *name, int count) {
     return 1;
 }
 
+static void generate_search_sequence(char sequence[4]) {
+    const char keys[] = {'W', 'A', 'S', 'D'};
+
+    for (int i = 0; i < 3; i++) {
+        sequence[i] = keys[rand() % 4];
+    }
+
+    sequence[3] = '\0';
+}
+
 int main(void) {
     game_state game;
     quest_list quests;
@@ -86,8 +141,25 @@ int main(void) {
         "e", NULL
     };
 
+    char correct_sequence[4];
+    char incorrect_sequence[4];
+
+    /* Генерируем последовательности для проверки поиска. */
+    srand(123);
+    generate_search_sequence(correct_sequence);
+    generate_search_sequence(incorrect_sequence);
+
+    /* Гарантируем, что вторая последовательность неправильная. */
+    if (incorrect_sequence[0] == 'W') {
+        incorrect_sequence[0] = 'A';
+    } else {
+        incorrect_sequence[0] = 'W';
+    }
+
     const char *search_lines[] = {
-        "1", "0", NULL
+        correct_sequence,
+        incorrect_sequence,
+        NULL
     };
 
     game_init(&game);
@@ -105,7 +177,9 @@ int main(void) {
     quest = quest_find(&quests, "Крысы");
     quest->reward.experience = 100;
 
-    assert(quest_add_action_requirement(quest, QUEST_ACTION_FIGHT, "Крыса", 2));
+    assert(quest_add_action_requirement(
+        quest, QUEST_ACTION_FIGHT, "Крыса", 2
+    ));
     assert(quest_start(&quests, "Крысы"));
 
     input.lines = fight_lines;
@@ -131,7 +205,9 @@ int main(void) {
     quest = quest_find(&quests, "Число");
     quest->reward.experience = 50;
 
-    assert(quest_add_action_requirement(quest, QUEST_ACTION_GUESS, "5", 1));
+    assert(quest_add_action_requirement(
+        quest, QUEST_ACTION_GUESS, "5", 1
+    ));
     assert(quest_start(&quests, "Число"));
 
     input.lines = guess_lines;
@@ -148,7 +224,9 @@ int main(void) {
 
     quest = quest_find(&quests, "Отмена");
 
-    assert(quest_add_action_requirement(quest, QUEST_ACTION_GUESS, "3", 1));
+    assert(quest_add_action_requirement(
+        quest, QUEST_ACTION_GUESS, "3", 1
+    ));
     assert(quest_start(&quests, "Отмена"));
 
     input.lines = guess_exit_lines;
@@ -159,20 +237,27 @@ int main(void) {
     assert(quest->progress == 0);
     assert(quest->status == QUEST_ACTIVE);
 
-    /* Проверка поиска предметов и награды. */
+    /* Проверка поиска: правильная последовательность выдаёт предмет. */
+    assert(quest_add_item(
+        &quests, "Ключ", ITEM_MISC, 0, 0, 0, 0, 0, 0
+    ));
+
     assert(quest_add(&quests, "Поиск", 1));
 
     quest = quest_find(&quests, "Поиск");
     quest->reward.experience = 50;
 
     assert(add_reward_item(&quest->reward, "Награда", 1));
-    assert(quest_add_action_requirement(quest, QUEST_ACTION_SEARCH, "Ключ", 1));
+    assert(quest_add_action_requirement(
+        quest, QUEST_ACTION_SEARCH, "Ключ", 1
+    ));
     assert(quest_start(&quests, "Поиск"));
 
     input.lines = search_lines;
     input.index = 0;
 
-    assert(game_search(&actions, "Ключ", 2));
+    srand(123);
+    assert(game_search(&actions, "Ключ", 1));
 
     assert(game_get_item(&game, "Ключ") == 1);
     assert(quest->progress == 1);
@@ -180,6 +265,30 @@ int main(void) {
     assert(game.experience == 20);
     assert(game.level == 3);
     assert(game_get_item(&game, "Награда") == 1);
+
+    /* Неверная последовательность не должна выдавать предмет. */
+    assert(quest_add_item(
+        &quests, "Сундук", ITEM_MISC, 0, 0, 0, 0, 0, 0
+    ));
+
+    assert(quest_add(&quests, "Поиск сундука", 1));
+
+    quest = quest_find(&quests, "Поиск сундука");
+
+    assert(quest_add_action_requirement(
+        quest, QUEST_ACTION_SEARCH, "Сундук", 1
+    ));
+    assert(quest_start(&quests, "Поиск сундука"));
+
+    assert(game_get_item(&game, "Сундук") == 0);
+
+    input.index = 1;
+
+    assert(game_search(&actions, "Сундук", 1));
+
+    assert(game_get_item(&game, "Сундук") == 0);
+    assert(quest->progress == 0);
+    assert(quest->status == QUEST_ACTIVE);
 
     quest_list_free(&quests);
     game_free(&game);

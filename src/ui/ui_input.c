@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <ctype.h>
 
 #include "ui_input.h"
 
@@ -59,10 +60,34 @@ game_input_result ui_read_game_choice(void *context, const char *prompt, int *ch
         return GAME_INPUT_INVALID;
     }
 
+    if (strlen(start) == 3) {
+        int code = 0;
+        int valid = 1;
+
+        for (int i = 0; i < 3; i++) {
+            int key = toupper((unsigned char)start[i]);
+
+            switch (key) {
+                case 'W': code = code * 4; break;
+                case 'A': code = code * 4 + 1; break;
+                case 'S': code = code * 4 + 2; break;
+                case 'D': code = code * 4 + 3; break;
+                default:
+                    valid = 0;
+                    break;
+            }
+        }
+
+        if (valid) {
+            *choice = 64 + code;
+            return GAME_INPUT_VALUE;
+        }
+    }
+
     value = strtol(start, &end, 10);
 
     if (end == start || *end != '\0' || value < INT_MIN || value > INT_MAX) {
-        printf("Введите целое число.\n");
+        printf("Введите корректную последовательность из 3 букв.\n");
         return GAME_INPUT_INVALID;
     }
 
