@@ -4,6 +4,8 @@
 #include "game.h"
 #include "parser.h"
 
+struct quest_list;
+
 typedef struct quest_reward_item {
     char *name;
     int count;
@@ -19,6 +21,6 @@ typedef struct {
 void quest_reward_init(quest_reward *reward);
 void quest_reward_free(quest_reward *reward);
 int quest_reward_parse(quest_reward *reward, const ast_section *section, int *errors);
-int quest_reward_apply(const quest_reward *reward, game_state *game);
+int quest_reward_apply(const quest_reward *reward, game_state *game, const struct quest_list *catalog);
 
 #endif

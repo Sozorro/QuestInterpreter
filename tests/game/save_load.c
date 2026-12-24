@@ -24,27 +24,29 @@ int main(void) {
     game.max_health = 120;
     game.attack = 8;
     game.defense = 5;
+    game.gold = 120;
 
-    assert(game_add_item(&game, "Ключ", 2, 0, 10));
-    assert(game_add_item(&game, "Меч героя", 1, 15, 80));
+    assert(game_add_item(&game, "Ключ", 2, ITEM_MISC, 5, 0, 0, 0, 0, 0));
+    assert(game_add_item(&game, "Меч героя", 1, ITEM_WEAPON, 50, 3, 80, 15, 0, 0));
+    assert(game_add_item(&game, "Кольчуга", 1, ITEM_ARMOR, 35, 2, 60, 0, 6, 0));
+    assert(game_add_item(&game, "Зелье", 3, ITEM_POTION, 12, 0, 0, 0, 0, 25));
+
+    assert(game_equip_weapon(&game, "Меч героя"));
+    assert(game_equip_armor(&game, "Кольчуга"));
 
     assert(quest_add(&quests, "Крысы", 20));
     assert(quest_add(&quests, "Ключ", 1));
 
     quest_progress *rats = quest_find(&quests, "Крысы");
     assert(rats != NULL);
-
     rats->reward.experience = 150;
 
     quest_progress *key = quest_find(&quests, "Ключ");
     assert(key != NULL);
-
     key->reward.experience = 25;
-    assert(game_add_item(&game, "Ключ", 1, 0, 0));
 
     quest_reward_item *reward_item = calloc(1, sizeof(*reward_item));
     assert(reward_item != NULL);
-
     reward_item->name = malloc(sizeof("Зелье"));
     assert(reward_item->name != NULL);
     strcpy(reward_item->name, "Зелье");
@@ -65,13 +67,39 @@ int main(void) {
     assert(loaded_game.max_health == 120);
     assert(loaded_game.attack == 8);
     assert(loaded_game.defense == 5);
+    assert(loaded_game.gold == 120);
 
-    assert(game_get_item(&loaded_game, "Ключ") == 3);
+    assert(game_get_item(&loaded_game, "Ключ") == 2);
     assert(game_get_item(&loaded_game, "Меч героя") == 1);
+    assert(game_get_item(&loaded_game, "Кольчуга") == 1);
+    assert(game_get_item(&loaded_game, "Зелье") == 3);
+
+    assert(loaded_game.equipped_weapon != NULL);
+    assert(strcmp(loaded_game.equipped_weapon, "Меч героя") == 0);
+    assert(loaded_game.equipped_armor != NULL);
+    assert(strcmp(loaded_game.equipped_armor, "Кольчуга") == 0);
+    assert(game_effective_attack(&loaded_game) == 23);
+    assert(game_effective_defense(&loaded_game) == 11);
+
+    const game_item *sword = game_find_item(&loaded_game, "Меч героя");
+    assert(sword != NULL);
+    assert(sword->kind == ITEM_WEAPON);
+    assert(sword->attack == 15);
+    assert(sword->durability == 80);
+    assert(sword->required_level == 3);
+
+    const game_item *armor = game_find_item(&loaded_game, "Кольчуга");
+    assert(armor != NULL);
+    assert(armor->kind == ITEM_ARMOR);
+    assert(armor->defense == 6);
+
+    const game_item *potion = game_find_item(&loaded_game, "Зелье");
+    assert(potion != NULL);
+    assert(potion->kind == ITEM_POTION);
+    assert(potion->heal == 25);
 
     rats = quest_find(&loaded_quests, "Крысы");
     key = quest_find(&loaded_quests, "Ключ");
-
     assert(rats != NULL);
     assert(key != NULL);
     assert(rats->progress == 7);
@@ -87,7 +115,6 @@ int main(void) {
     quest_list_free(&quests);
     game_free(&loaded_game);
     quest_list_free(&loaded_quests);
-
     remove("tests/game/.save_test");
 
     return 0;

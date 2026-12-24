@@ -71,7 +71,7 @@ int main(void) {
     assert(quest_reward_parse(&reward, &section, &errors));
     assert(errors == 0);
     assert(reward.experience == 150);
-    assert(quest_reward_apply(&reward, &game));
+    assert(quest_reward_apply(&reward, &game, NULL));
 
     assert(game.level == 2);
     assert(game.experience == 50);

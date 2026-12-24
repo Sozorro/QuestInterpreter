@@ -4,6 +4,7 @@
 #include <strings.h>
 
 #include "quest_reward.h"
+#include "quest_state.h"
 
 static char *copy_text(const char *text) {
     if (text == NULL) {
@@ -168,12 +169,16 @@ static int clone_inventory(game_state *copy, const game_state *original) {
 
     *copy = *original;
     copy->items = NULL;
+    copy->equipped_weapon = NULL;
+    copy->equipped_armor = NULL;
 
     for (const game_item *item = original->items;
          item != NULL; item = item->next) {
         if (item->name == NULL || item->count < 1 ||
-            !game_add_item(copy, item->name, item->count,
-                           item->damage, item->durability)) {
+            !game_add_item(
+                copy, item->name, item->count, item->kind, item->price,
+                item->required_level, item->durability,
+                item->attack, item->defense, item->heal)) {
             game_free(copy);
             return 0;
         }
@@ -182,7 +187,39 @@ static int clone_inventory(game_state *copy, const game_state *original) {
     return 1;
 }
 
-int quest_reward_apply(const quest_reward *reward, game_state *game) {
+static int add_reward_from_catalog(
+    game_state *game,
+    const char *name,
+    int count,
+    const struct quest_list *catalog
+) {
+    const quest_item *def = catalog != NULL ? quest_find_item(catalog, name) : NULL;
+    const game_item *existing = game_find_item(game, name);
+
+    if (existing != NULL) {
+        return game_add_item(
+            game, name, count, existing->kind, existing->price,
+            existing->required_level, existing->durability,
+            existing->attack, existing->defense, existing->heal
+        );
+    }
+
+    if (def != NULL) {
+        return game_add_item(
+            game, name, count, def->kind, def->price,
+            def->required_level, def->durability,
+            def->attack, def->defense, def->heal
+        );
+    }
+
+    return game_add_item(game, name, count, ITEM_MISC, 0, 0, 0, 0, 0, 0);
+}
+
+int quest_reward_apply(
+    const quest_reward *reward,
+    game_state *game,
+    const struct quest_list *catalog
+) {
     if (reward == NULL || game == NULL || reward->experience < 0 ||
         game->level < 1 || game->level > 5 ||
         game->experience < 0 ||
@@ -204,13 +241,7 @@ int quest_reward_apply(const quest_reward *reward, game_state *game) {
             return 0;
         }
 
-        const game_item *existing = game_find_item(&copy, item->name);
-
-        int damage = existing != NULL ? existing->damage : 0;
-        int durability = existing != NULL ? existing->durability : 0;
-
-        if (!game_add_item(&copy, item->name, item->count,
-                           damage, durability)) {
+        if (!add_reward_from_catalog(&copy, item->name, item->count, catalog)) {
             game_free(&copy);
             return 0;
         }

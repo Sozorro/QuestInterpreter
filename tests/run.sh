@@ -19,8 +19,9 @@ SAVE_ERRORS_TEST="tests/.save_errors_test"
 REWARD_TEST="tests/.quest_reward_test"
 REWARD_FLOW_TEST="tests/.quest_reward_flow_test"
 REPEATABLE_TEST="tests/game/.repeatable_test"
+EQUIP_TEST="tests/.equipment_test"
 
-trap 'rm -f "$ACTUAL" "$EOF_TEST" "$PARSER_TEST" "$ERROR_TEST" "$ERROR_LOG" "$SCRIPT_TEST" "$VM_TEST" "$QUEST_STATE_TEST" "$QUEST_MENU_TEST" "$GAME_ACTIONS_TEST" "$QUEST_LOADER_TEST" "$SAVE_TEST" "$SAVE_ERRORS_TEST" "$REWARD_TEST" "$REWARD_FLOW_TEST" "$REPEATABLE_TEST" tests/game/.save_test tests/game/repeatable.save' EXIT HUP INT TERM
+trap 'rm -f "$ACTUAL" "$EOF_TEST" "$PARSER_TEST" "$ERROR_TEST" "$ERROR_LOG" "$SCRIPT_TEST" "$VM_TEST" "$QUEST_STATE_TEST" "$QUEST_MENU_TEST" "$GAME_ACTIONS_TEST" "$QUEST_LOADER_TEST" "$SAVE_TEST" "$SAVE_ERRORS_TEST" "$REWARD_TEST" "$REWARD_FLOW_TEST" "$REPEATABLE_TEST" tests/game/.save_test tests/game/repeatable.save tests/game/.equip_save "$EQUIP_TEST"' EXIT HUP INT TERM
 
 TESTS="
 first
@@ -155,7 +156,7 @@ gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
 echo "PASS: save_errors"
 
 gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
-    tests/game/quest_reward.c src/quest_reward.c src/game.c \
+    tests/game/quest_reward.c src/quest_reward.c src/quest_state.c src/game.c \
     -o "$REWARD_TEST"
 
 "$REWARD_TEST"
@@ -175,5 +176,12 @@ gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
 
 "$REPEATABLE_TEST"
 echo "PASS: repeatable"
+
+gcc -Wall -Wextra -Wpedantic -std=c11 -Isrc \
+    tests/game/equipment.c src/game.c src/quest_state.c src/quest_reward.c src/save.c \
+    -o "$EQUIP_TEST"
+
+"$EQUIP_TEST"
+echo "PASS: equipment"
 
 echo "Все тесты завершены успешно"

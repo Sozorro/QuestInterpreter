@@ -303,9 +303,22 @@ int quest_add_monster(quest_list *list, const char *name, int health, int attack
     return 1;
 }
 
-int quest_add_item(quest_list *list, const char *name, int price) {
+int quest_add_item(
+    quest_list *list,
+    const char *name,
+    item_kind kind,
+    int price,
+    int required_level,
+    int durability,
+    int attack,
+    int defense,
+    int heal
+) {
     if (list == NULL || name == NULL || name[0] == '\0' ||
-        price < 0 || quest_find_item(list, name) != NULL) {
+        kind < ITEM_MISC || kind > ITEM_WEAPON ||
+        price < 0 || required_level < 0 || durability < 0 ||
+        attack < 0 || defense < 0 ||
+        quest_find_item(list, name) != NULL) {
         return 0;
     }
 
@@ -320,7 +333,13 @@ int quest_add_item(quest_list *list, const char *name, int price) {
         return 0;
     }
 
+    item->kind = kind;
     item->price = price;
+    item->required_level = required_level;
+    item->durability = durability;
+    item->attack = attack;
+    item->defense = defense;
+    item->heal = heal;
 
     if (list->items_tail == NULL) {
         list->items = item;

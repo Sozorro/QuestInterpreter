@@ -110,19 +110,48 @@ static int parse_values(char *text, int *values, int count) {
 }
 
 static int write_player(FILE *file, const game_state *game) {
-    return fprintf(file, "PLAYER %d %d %d %d %d %d\n",
+    if (game->gold < 0) {
+        return 0;
+    }
+
+    return fprintf(file, "PLAYER %d %d %d %d %d %d %d\n",
                    game->level, game->experience, game->health,
-                   game->max_health, game->attack, game->defense) >= 0;
+                   game->max_health, game->attack, game->defense,
+                   game->gold) >= 0;
 }
 
 static int write_items(FILE *file, const game_state *game) {
     for (const game_item *item = game->items; item != NULL; item = item->next) {
         if (item->name == NULL || item->count < 1 ||
-            item->damage < 0 || item->durability < 0 ||
+            item->kind < ITEM_MISC || item->kind > ITEM_WEAPON ||
+            item->price < 0 || item->required_level < 0 ||
+            item->durability < 0 || item->attack < 0 || item->defense < 0 ||
             fprintf(file, "ITEM ") < 0 ||
             !write_text(file, item->name) ||
-            fprintf(file, " %d %d %d\n",
-                    item->count, item->damage, item->durability) < 0) {
+            fprintf(file, " %d %d %d %d %d %d %d %d\n",
+                    item->count, (int)item->kind, item->price,
+                    item->required_level, item->durability,
+                    item->attack, item->defense, item->heal) < 0) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+static int write_equipment(FILE *file, const game_state *game) {
+    if (game->equipped_weapon != NULL) {
+        if (fprintf(file, "EQUIP_WEAPON ") < 0 ||
+            !write_text(file, game->equipped_weapon) ||
+            fprintf(file, "\n") < 0) {
+            return 0;
+        }
+    }
+
+    if (game->equipped_armor != NULL) {
+        if (fprintf(file, "EQUIP_ARMOR ") < 0 ||
+            !write_text(file, game->equipped_armor) ||
+            fprintf(file, "\n") < 0) {
             return 0;
         }
     }
@@ -242,9 +271,10 @@ int game_save(const char *filename, const game_state *game, const quest_list *qu
         return 0;
     }
 
-    int success = fprintf(file, "QUEST_SAVE_3\n") >= 0 &&
+    int success = fprintf(file, "QUEST_SAVE_6\n") >= 0 &&
                   write_player(file, game) &&
                   write_items(file, game) &&
+                  write_equipment(file, game) &&
                   write_quests(file, quests) &&
                   fprintf(file, "END\n") >= 0;
 
@@ -271,16 +301,16 @@ static int read_line(FILE *file, char *line, size_t size) {
 
 static int read_player(FILE *file, game_state *game) {
     char line[SAVE_LINE_SIZE];
-    int values[6];
+    int values[7];
 
     if (!read_line(file, line, sizeof(line)) ||
         strncmp(line, "PLAYER ", 7) != 0 ||
-        !parse_values(line + 7, values, 6)) {
+        !parse_values(line + 7, values, 7)) {
         return 0;
     }
 
     if (values[0] < 1 || values[0] > 5 || values[3] < 1 ||
-        values[2] > values[3]) {
+        values[2] > values[3] || values[6] < 0) {
         return 0;
     }
 
@@ -290,6 +320,7 @@ static int read_player(FILE *file, game_state *game) {
     game->max_health = values[3];
     game->attack = values[4];
     game->defense = values[5];
+    game->gold = values[6];
 
     return 1;
 }
@@ -310,10 +341,17 @@ static int read_item(game_state *game, char *line) {
         return 0;
     }
 
-    int values[3];
-    int success = parse_values(end + 1, values, 3) &&
+    int values[8];
+    int success = parse_values(end + 1, values, 8) &&
                   values[0] > 0 &&
-                  game_add_item(game, name, values[0], values[1], values[2]);
+                  values[1] >= ITEM_MISC && values[1] <= ITEM_WEAPON &&
+                  values[2] >= 0 && values[3] >= 0 &&
+                  values[4] >= 0 && values[5] >= 0 && values[6] >= 0 &&
+                  game_add_item(
+                      game, name, values[0],
+                      (item_kind)values[1], values[2], values[3],
+                      values[4], values[5], values[6], values[7]
+                  );
 
     free(name);
     return success;
@@ -596,7 +634,7 @@ int game_load(const char *filename, game_state *game, quest_list *quests) {
     quest_list_init(&loaded_quests);
 
     char line[SAVE_LINE_SIZE];
-    int success = read_line(file, line, sizeof(line)) && strcmp(line, "QUEST_SAVE_3\n") == 0;
+    int success = read_line(file, line, sizeof(line)) && strcmp(line, "QUEST_SAVE_6\n") == 0;
 
     if (success) {
         success = read_player(file, &loaded_game);
@@ -612,9 +650,28 @@ int game_load(const char *filename, game_state *game, quest_list *quests) {
 
         if (strncmp(line, "ITEM ", 5) == 0) {
             success = read_item(&loaded_game, line);
+        } else if (strncmp(line, "EQUIP_WEAPON ", 13) == 0) {
+            line[strcspn(line, "\r\n")] = '\0';
+            char *name = read_text(line + 13);
+            if (name == NULL || game_find_item(&loaded_game, name) == NULL) {
+                free(name);
+                success = 0;
+            } else {
+                free(loaded_game.equipped_weapon);
+                loaded_game.equipped_weapon = name;
+            }
+        } else if (strncmp(line, "EQUIP_ARMOR ", 12) == 0) {
+            line[strcspn(line, "\r\n")] = '\0';
+            char *name = read_text(line + 12);
+            if (name == NULL || game_find_item(&loaded_game, name) == NULL) {
+                free(name);
+                success = 0;
+            } else {
+                free(loaded_game.equipped_armor);
+                loaded_game.equipped_armor = name;
+            }
         } else if (strncmp(line, "QUEST ", 6) == 0) {
             success = read_quest(file, &loaded_quests, line);
-
         } else {
             success = 0;
         }

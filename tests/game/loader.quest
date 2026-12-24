@@ -164,15 +164,34 @@ SECTION_END MONSTERS
 
 SECTION_BEGIN ITEMS
     name "Железный меч"
-    price 20
+    type weapon
+    price 50
+    attack 12
+    durability 100
+    level 3
+
+    name "Кожаный доспех"
+    type armor
+    price 40
+    defense 5
+    durability 80
+    level 2
+
+    name "Зелье лечения"
+    type potion
+    price 15
+    heal 30
 
     name "Крысиная шкура"
+    type misc
     price 10
 
     name "Ключ"
+    type misc
     price 5
 
     name "Припасы"
+    type misc
     price 15
 SECTION_END ITEMS
 

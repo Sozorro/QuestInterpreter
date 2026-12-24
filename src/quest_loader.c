@@ -314,28 +314,71 @@ static int parse_do_section(quest_progress *quest, const ast_section *section) {
     return finish_do_requirement(quest, action, target, count);
 }
 
-static int finish_catalog_entry(quest_list *list, int monsters,
-                                const char *name, const int values[],
-                                const int seen[]) {
+static int finish_monster_entry(quest_list *list, const char *name, const int values[], const int seen[]) {
     if (name == NULL) {
         return 1;
     }
 
-    if (monsters) {
-        if (!seen[0] || !seen[1] || !seen[2]) {
-            return 0;
-        }
-
-        return quest_add_monster(
-            list, name, values[0], values[1], values[2]
-        );
-    }
-
-    if (!seen[0]) {
+    if (!seen[0] || !seen[1] || !seen[2]) {
         return 0;
     }
 
-    return quest_add_item(list, name, values[0]);
+    return quest_add_monster(list, name, values[0], values[1], values[2]);
+}
+
+static int finish_item_entry(
+    quest_list *list,
+    const char *name,
+    item_kind kind,
+    int price,
+    int has_price,
+    int required_level,
+    int durability,
+    int attack,
+    int defense,
+    int heal
+) {
+    if (name == NULL) {
+        return 1;
+    }
+
+    if (!has_price) {
+        return 0;
+    }
+
+    return quest_add_item(
+        list, name, kind, price,
+        required_level, durability, attack, defense, heal
+    );
+}
+
+static int parse_item_type(const char *text, item_kind *kind) {
+    if (text == NULL || kind == NULL) {
+        return 0;
+    }
+
+    if (strcasecmp(text, "misc") == 0 || strcasecmp(text, "thing") == 0 ||
+        strcasecmp(text, "item") == 0) {
+        *kind = ITEM_MISC;
+        return 1;
+    }
+
+    if (strcasecmp(text, "potion") == 0) {
+        *kind = ITEM_POTION;
+        return 1;
+    }
+
+    if (strcasecmp(text, "armor") == 0) {
+        *kind = ITEM_ARMOR;
+        return 1;
+    }
+
+    if (strcasecmp(text, "weapon") == 0) {
+        *kind = ITEM_WEAPON;
+        return 1;
+    }
+
+    return 0;
 }
 
 static int parse_catalog_section(quest_list *list, const ast_section *section, int monsters) {
@@ -350,6 +393,21 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
     const char *name = NULL;
     int values[3] = {0};
     int seen[3] = {0};
+
+    item_kind kind = ITEM_MISC;
+    int price = 0;
+    int has_price = 0;
+    int required_level = 0;
+    int durability = 0;
+    int attack = 0;
+    int defense = 0;
+    int heal = 0;
+    int seen_type = 0;
+    int seen_level = 0;
+    int seen_durability = 0;
+    int seen_attack = 0;
+    int seen_defense = 0;
+    int seen_heal = 0;
 
     const ast_token *token = section->tokens;
 
@@ -376,27 +434,39 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
                 return 0;
             }
 
-            if (!finish_catalog_entry(
-                    list, monsters, name, values, seen)) {
-                return 0;
+            if (monsters) {
+                if (!finish_monster_entry(list, name, values, seen)) {
+                    return 0;
+                }
+            } else {
+                if (!finish_item_entry(list, name, kind, price, has_price,
+                        required_level, durability, attack, defense, heal)) {
+                    return 0;
+                }
             }
 
             name = value->text;
             values[0] = values[1] = values[2] = 0;
             seen[0] = seen[1] = seen[2] = 0;
-        } else {
+            kind = ITEM_MISC;
+            price = 0;
+            has_price = 0;
+            required_level = 0;
+            durability = 0;
+            attack = 0;
+            defense = 0;
+            heal = 0;
+            seen_type = seen_level = seen_durability = 0;
+            seen_attack = seen_defense = seen_heal = 0;
+        } else if (monsters) {
             int field = -1;
 
-            if (monsters) {
-                if (strcasecmp(token->text, "health") == 0) {
-                    field = 0;
-                } else if (strcasecmp(token->text, "attack") == 0) {
-                    field = 1;
-                } else if (strcasecmp(token->text, "defense") == 0) {
-                    field = 2;
-                }
-            } else if (strcasecmp(token->text, "price") == 0) {
+            if (strcasecmp(token->text, "health") == 0) {
                 field = 0;
+            } else if (strcasecmp(token->text, "attack") == 0) {
+                field = 1;
+            } else if (strcasecmp(token->text, "defense") == 0) {
+                field = 2;
             }
 
             if (name == NULL || field < 0 || seen[field] ||
@@ -414,6 +484,58 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
 
             values[field] = (int)parsed;
             seen[field] = 1;
+        } else if (strcasecmp(token->text, "type") == 0) {
+            if (name == NULL || seen_type ||
+                (value->kind != TOK_IDENT && value->kind != TOK_STR) ||
+                value->text == NULL ||
+                !parse_item_type(value->text, &kind)) {
+                return 0;
+            }
+
+            seen_type = 1;
+        } else {
+            int *slot = NULL;
+            int *flag = NULL;
+            int allow_negative = 0;
+
+            if (strcasecmp(token->text, "price") == 0) {
+                slot = &price;
+                flag = &has_price;
+            } else if (strcasecmp(token->text, "level") == 0) {
+                slot = &required_level;
+                flag = &seen_level;
+            } else if (strcasecmp(token->text, "durability") == 0) {
+                slot = &durability;
+                flag = &seen_durability;
+            } else if (strcasecmp(token->text, "attack") == 0) {
+                slot = &attack;
+                flag = &seen_attack;
+            } else if (strcasecmp(token->text, "defense") == 0) {
+                slot = &defense;
+                flag = &seen_defense;
+            } else if (strcasecmp(token->text, "heal") == 0) {
+                slot = &heal;
+                flag = &seen_heal;
+                allow_negative = 1;
+            } else {
+                return 0;
+            }
+
+            if (name == NULL || *flag ||
+                value->kind != TOK_INT || value->text == NULL) {
+                return 0;
+            }
+
+            char *end = NULL;
+            long parsed = strtol(value->text, &end, 10);
+
+            if (end == value->text || *end != '\0' ||
+                parsed > INT_MAX || parsed < (allow_negative ? INT_MIN : 0)) {
+                return 0;
+            }
+
+            *slot = (int)parsed;
+            *flag = 1;
         }
 
         token = value->next;
@@ -423,7 +545,14 @@ static int parse_catalog_section(quest_list *list, const ast_section *section, i
         }
     }
 
-    return finish_catalog_entry(list, monsters, name, values, seen);
+    if (monsters) {
+        return finish_monster_entry(list, name, values, seen);
+    }
+
+    return finish_item_entry(
+        list, name, kind, price, has_price,
+        required_level, durability, attack, defense, heal
+    );
 }
 
 static int validate_quest_references(const quest_list *list, const quest_progress *quest) {
@@ -474,8 +603,7 @@ int quest_load_from_ast(quest_list *list, const ast_file *file) {
 
     int count = 0;
 
-    for (const ast_quest *quest = file->quests;
-         quest != NULL; quest = quest->next) {
+    for (const ast_quest *quest = file->quests; quest != NULL; quest = quest->next) {
         const ast_section *info = find_section(quest, "INFO");
         const ast_section *need = find_section(quest, "NEED");
         const ast_section *give = find_section(quest, "GIVE");

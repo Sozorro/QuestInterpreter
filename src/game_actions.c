@@ -26,11 +26,12 @@ void game_actions_init(game_actions *actions, game_state *game, quest_list *ques
 static int damage_player(game_state *game, int enemy_attack) {
     if (game == NULL || enemy_attack < 0 ||
         game->health < 0 || game->max_health < 1 ||
-        game->health > game->max_health || game->defense < 0) {
+        game->health > game->max_health) {
         return 0;
     }
 
-    int damage = enemy_attack - game->defense;
+    int defense = game_effective_defense(game);
+    int damage = enemy_attack - defense;
 
     if (damage < 1) {
         damage = 1;
@@ -49,6 +50,7 @@ static int damage_player(game_state *game, int enemy_attack) {
         printf("Вы потеряли сознание. Восстановите здоровье перед следующим боем.\n");
     }
 
+    game_wear_equipment(game, 0, 1);
     return 1;
 }
 
@@ -132,7 +134,7 @@ int game_fight(game_actions *actions, const char *enemy_name) {
             return 1;
         }
 
-        int player_damage = actions->game->attack - monster->defense;
+        int player_damage = game_effective_attack(actions->game) - monster->defense;
 
         if (player_damage < 1) {
             player_damage = 1;
@@ -145,6 +147,7 @@ int game_fight(game_actions *actions, const char *enemy_name) {
         }
 
         printf("Вы нанесли %d урона. Здоровье монстра: %d/%d\n", player_damage, enemy_health, monster->health);
+        game_wear_equipment(actions->game, 1, 0);
 
         if (enemy_health == 0) {
             printf("Победа! Монстр «%s» побеждён!\n", monster->name);
@@ -193,8 +196,25 @@ int game_search(game_actions *actions, const char *item_name, int target) {
             continue;
         }
 
-        if (!game_add_item(actions->game, item_name, 1, 0, 0)) {
-            return 0;
+        {
+            const quest_item *def = quest_find_item(actions->quests, item_name);
+
+            int ok;
+            if (def != NULL) {
+                ok = game_add_item(
+                    actions->game, item_name, 1, def->kind, def->price,
+                    def->required_level, def->durability,
+                    def->attack, def->defense, def->heal
+                );
+            } else {
+                ok = game_add_item(
+                    actions->game, item_name, 1, ITEM_MISC, 0, 0, 0, 0, 0, 0
+                );
+            }
+
+            if (!ok) {
+                return 0;
+            }
         }
 
         printf("Предмет найден: %s.\n", item_name);
@@ -293,7 +313,7 @@ int game_complete_reward(game_actions *actions, const char *quest_name) {
         return 0;
     }
 
-    if (!quest_reward_apply(&quest->reward, actions->game)) {
+    if (!quest_reward_apply(&quest->reward, actions->game, actions->quests)) {
         return 0;
     }
 
@@ -319,10 +339,25 @@ void game_actions_print(FILE *output, const game_actions *actions) {
 
     fprintf(output, "Уровень: %d\n", actions->game->level);
     fprintf(output, "Опыт: %d\n", actions->game->experience);
+    fprintf(output, "Золото: %d\n", actions->game->gold);
     fprintf(output, "Здоровье: %d/%d\n",
             actions->game->health, actions->game->max_health);
-    fprintf(output, "Атака: %d\n", actions->game->attack);
-    fprintf(output, "Защита: %d\n", actions->game->defense);
+    fprintf(output, "Атака: %d (с оружием: %d)\n",
+            actions->game->attack, game_effective_attack(actions->game));
+    fprintf(output, "Защита: %d (с бронёй: %d)\n",
+            actions->game->defense, game_effective_defense(actions->game));
+
+    if (actions->game->equipped_weapon != NULL) {
+        fprintf(output, "Оружие: %s\n", actions->game->equipped_weapon);
+    } else {
+        fprintf(output, "Оружие: нет\n");
+    }
+
+    if (actions->game->equipped_armor != NULL) {
+        fprintf(output, "Броня: %s\n", actions->game->equipped_armor);
+    } else {
+        fprintf(output, "Броня: нет\n");
+    }
 
     fprintf(output, "Инвентарь:\n");
 
@@ -332,14 +367,33 @@ void game_actions_print(FILE *output, const game_actions *actions) {
 
     for (const game_item *item = actions->game->items;
          item != NULL; item = item->next) {
-        fprintf(output, "  %s x%d", item->name, item->count);
+        fprintf(output, "  [%s] %s x%d",
+                item_kind_name(item->kind), item->name, item->count);
 
-        if (item->damage > 0) {
-            fprintf(output, " (урон: %d)", item->damage);
+        if (item->kind == ITEM_WEAPON && item->attack > 0) {
+            fprintf(output, " (атака: %d)", item->attack);
         }
 
-        if (item->durability > 0) {
+        if (item->kind == ITEM_ARMOR && item->defense > 0) {
+            fprintf(output, " (защита: %d)", item->defense);
+        }
+
+        if ((item->kind == ITEM_WEAPON || item->kind == ITEM_ARMOR) &&
+            item->durability > 0) {
             fprintf(output, " (прочность: %d)", item->durability);
+        }
+
+        if ((item->kind == ITEM_WEAPON || item->kind == ITEM_ARMOR) &&
+            item->required_level > 0) {
+            fprintf(output, " (ур: %d)", item->required_level);
+        }
+
+        if (item->kind == ITEM_POTION) {
+            fprintf(output, " (HP: %+d)", item->heal);
+        }
+
+        if (item->price > 0) {
+            fprintf(output, " [%d зол.]", item->price);
         }
 
         fprintf(output, "\n");
