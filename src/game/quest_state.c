@@ -252,9 +252,10 @@ int quest_advance_action(quest_list *list, const char *quest_name,
         return 0;
     }
 
-    for (quest_action_requirement *req = quest->action_requirements;
-         req != NULL; req = req->next) {
-        if (req->action != action || strcmp(req->target, target) != 0) {
+    for (quest_action_requirement *req = quest->action_requirements; req != NULL; req = req->next) {
+        if (req->action != action ||
+            (action != QUEST_ACTION_GUESS &&
+            strcmp(req->target, target) != 0)) {
             continue;
         }
 

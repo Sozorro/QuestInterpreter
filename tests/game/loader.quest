@@ -316,7 +316,6 @@ QUEST_BEGIN
     SECTION_END NEED
     SECTION_BEGIN DO
         action guess
-        target "7"
         count 1
     SECTION_END DO
     SECTION_BEGIN GIVE
@@ -339,7 +338,6 @@ QUEST_BEGIN
     SECTION_END NEED
     SECTION_BEGIN DO
         action guess
-        target "4"
         count 1
     SECTION_END DO
     SECTION_BEGIN GIVE

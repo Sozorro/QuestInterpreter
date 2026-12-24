@@ -60,7 +60,7 @@ game_input_result ui_read_game_choice(void *context, const char *prompt, int *ch
         return GAME_INPUT_INVALID;
     }
 
-    if (strlen(start) == 3)     {
+    {
         int code = 0;
         int count = 0;
         int seen = 0;

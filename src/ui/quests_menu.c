@@ -41,16 +41,17 @@ void quests_menu(quest_list *quests, game_state *game) {
     int choice;
 
     for (;;) {
-        printf(CLEAR_SCREEN);
+        printf(CLEAR_SCREEN);        
         printf("\n=== КВЕСТЫ ===\n");
         printf("1. Все квесты\n");
         printf("2. Доступные квесты\n");
         printf("3. Активные квесты\n");
         printf("4. Не выполнено условие\n");
         printf("5. Отменённые квесты\n");
+        printf("6. Выполненные квесты\n");
         printf("0. Назад\n");
 
-        int result = ui_read_choice("Выбор: ", 0, 5, &choice);
+        int result = ui_read_choice("Выбор: ", 0, 6, &choice);
 
         if (result == 0) {
             return;
@@ -97,6 +98,12 @@ void quests_menu(quest_list *quests, game_state *game) {
                 status = QUEST_CANCELLED;
                 ctx = &status;
                 break;
+
+            case 6:
+                match = match_status;
+                status = QUEST_COMPLETED;
+                ctx = &status;
+                break;
         }
 
 category_view:;
@@ -124,7 +131,7 @@ category_view:;
             if (!ui_wait_enter()) {
                 return;
             }
-            continue;
+            goto category_view;
         }
 
         if (pick == 0) {
@@ -139,7 +146,7 @@ category_view:;
 
         quest_menu_print_details(stdout, quest, game);
 
-        if (choice == 4) {
+        if (choice == 4 || choice == 6) {
             //printf("0. Назад к категориям\n");
             if (!ui_wait_enter()) {
                 return;
@@ -194,7 +201,7 @@ category_view:;
             if (!ui_wait_enter()) {
                 return;
             }
-            continue;
+            goto category_view;
         }
 
         if (action == 0) {

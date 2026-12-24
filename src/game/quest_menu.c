@@ -147,9 +147,14 @@ void quest_menu_print_details(FILE *output, const quest_progress *quest, const g
                     break;
             }
 
-            fprintf(output, "  - %s: %s (%d/%d)\n",
-                    action_name, req->target != NULL ? req->target : "?",
-                    req->progress, req->count);
+            if (req->action == QUEST_ACTION_GUESS) {
+                fprintf(output, "  - %s (%d/%d)\n",
+                        action_name, req->progress, req->count);
+            } else {
+                fprintf(output, "  - %s: %s (%d/%d)\n",
+                        action_name, req->target != NULL ? req->target : "?",
+                        req->progress, req->count);
+            }
         }
     }
 

@@ -77,39 +77,6 @@ static int collect_search_targets(
     return count;
 }
 
-static int get_active_guess_answer(const quest_list *quests, int *answer) {
-    if (quests == NULL || answer == NULL) {
-        return 0;
-    }
-
-    for (const quest_progress *quest = quests->quests; quest != NULL; quest = quest->next) {
-        if (quest->status != QUEST_ACTIVE) {
-            continue;
-        }
-
-        for (const quest_action_requirement *req = quest->action_requirements; req != NULL; req = req->next) {
-            if (req->action != QUEST_ACTION_GUESS ||
-                req->progress >= req->count ||
-                req->target == NULL) {
-                continue;
-            }
-
-            char *end = NULL;
-            long value = strtol(req->target, &end, 10);
-
-            if (end == req->target || *end != '\0' || value < 1 || value > 10) {
-                continue;
-            }
-
-            *answer = (int)value;
-            return 1;
-        }
-    }
-
-    return 0;
-}
-
-
 void actions_menu(game_actions *actions, quest_list *quests) {
     int choice;
 
@@ -176,11 +143,7 @@ void actions_menu(game_actions *actions, quest_list *quests) {
         }
 
         if (guess_available && choice == guess_choice) {
-            int answer;
-
-            if (!get_active_guess_answer(quests, &answer)) {
-                printf("Нет доступного требования с корректным числом от 1 до 10.\n");
-            } else if (game_guess(actions, answer)) {
+            if (game_guess(actions)) {
                 printf("Попытка завершена.\n");
             } else {
                 printf("Попытка прервана или недоступна.\n");

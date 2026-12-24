@@ -8,14 +8,59 @@
 
 #define CLEAR_SCREEN "\033[2J\033[H"
 
-static void print_catalog_item_details(const quest_item *item) {
+static int is_quest_item(const quest_list *quests, const char *item_name) {
+    if (quests == NULL || item_name == NULL) {
+        return 0;
+    }
+
+    for (const quest_progress *quest = quests->quests;
+         quest != NULL; quest = quest->next) {
+        if (quest->status == QUEST_COMPLETED) {
+            continue;
+        }
+
+        for (const quest_requirement *req = quest->requirements;
+             req != NULL; req = req->next) {
+            if (req->kind == QUEST_NEED_ITEM &&
+                req->item != NULL &&
+                strcmp(req->item, item_name) == 0) {
+                return 1;
+            }
+        }
+
+        for (const quest_action_requirement *req = quest->action_requirements;
+             req != NULL; req = req->next) {
+            if (req->action == QUEST_ACTION_SEARCH &&
+                req->target != NULL &&
+                strcmp(req->target, item_name) == 0) {
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+static const char *item_type_label(
+    item_kind kind,
+    const quest_list *quests,
+    const char *item_name
+) {
+    if (kind == ITEM_MISC && is_quest_item(quests, item_name)) {
+        return "вещь (необходима для квеста)";
+    }
+
+    return item_kind_name(kind);
+}
+
+static void print_catalog_item_details(const quest_item *item, const quest_list *quests) {
     if (item == NULL) {
         return;
     }
 
     printf("\n=== ОСМОТР ===\n");
     printf("Название: %s\n", item->name);
-    printf("Тип: %s\n", item_kind_name(item->kind));
+    printf("Тип: %s\n", item_type_label(item->kind, quests, item->name));
     printf("Цена: %d зол.\n", item->price);
 
     switch (item->kind) {
@@ -37,14 +82,14 @@ static void print_catalog_item_details(const quest_item *item) {
     }
 }
 
-static void print_inventory_item_details(const game_state *game, const game_item *item) {
+static void print_inventory_item_details(const game_state *game, const game_item *item, const quest_list *quests) {
     if (item == NULL) {
         return;
     }
 
     printf("\n=== ОСМОТР ===\n");
     printf("Название: %s\n", item->name);
-    printf("Тип: %s\n", item_kind_name(item->kind));
+    printf("Тип: %s\n", item_type_label(item->kind, quests, item->name));
     printf("Количество: %d\n", item->count);
     printf("Цена: %d зол. (продажа: %d)\n", item->price, item->price / 2);
 
@@ -79,7 +124,7 @@ static void print_inventory_item_details(const game_state *game, const game_item
     }
 }
 
-void inventory_menu(game_state *game) {
+void inventory_menu(game_state *game, quest_list *quests) {
     int choice;
 
     for (;;) {
@@ -114,8 +159,9 @@ void inventory_menu(game_state *game) {
             }
 
             printf("%d. [%s] %s x%d%s\n",
-                   count + 1, item_kind_name(item->kind),
-                   item->name, item->count, eq ? " [экип.]" : "");
+                count + 1,
+                item_type_label(item->kind, quests, item->name),
+                item->name, item->count, eq ? " [экип.]" : "");
             count++;
         }
 
@@ -139,7 +185,7 @@ void inventory_menu(game_state *game) {
         }
 
         const game_item *selected = items[choice - 1];
-        print_inventory_item_details(game, selected);
+        print_inventory_item_details(game, selected, quests);
 
         int action_count = 0;
 
@@ -285,9 +331,10 @@ void shop_menu(game_state *game, quest_list *quests) {
                 for (const quest_item *item = quests->items;
                      item != NULL && count < 64; item = item->next) {
                     list[count] = item;
-                    printf("%d. [%s] %s — %d зол.\n",
-                           count + 1, item_kind_name(item->kind),
-                           item->name, item->price);
+                    printf("%d. [%s] %s — %d зол./шт.\n",
+                        count + 1,
+                        item_type_label(item->kind, quests, item->name),
+                        item->name, item->price / 2);
                     count++;
                 }
 
@@ -312,7 +359,7 @@ void shop_menu(game_state *game, quest_list *quests) {
                 }
 
                 const quest_item *item = list[pick - 1];
-                print_catalog_item_details(item);
+                print_catalog_item_details(item, quests);
                 printf("1. Купить\n");
                 printf("0. Назад к списку\n");
 
@@ -372,9 +419,10 @@ void shop_menu(game_state *game, quest_list *quests) {
                 for (const game_item *item = game->items;
                      item != NULL && count < 64; item = item->next) {
                     list[count] = item;
-                    printf("%d. [%s] %s x%d — %d зол. за шт.\n",
-                           count + 1, item_kind_name(item->kind),
-                           item->name, item->count, item->price / 2);
+                    printf("%d. [%s] %s x%d — %d зол./шт.\n",
+                        count + 1,
+                        item_type_label(item->kind, quests, item->name),
+                        item->name, item->count, item->price / 2);
                     count++;
                 }
 
@@ -399,15 +447,17 @@ void shop_menu(game_state *game, quest_list *quests) {
                 }
 
                 const game_item *item = list[pick - 1];
-                print_inventory_item_details(game, item);
+                print_inventory_item_details(game, item, quests);
+
                 printf("1. Продать 1 шт.\n");
+                printf("2. Указать количество для продажи\n");
                 printf("0. Назад к списку\n");
 
                 int action;
-                int ar = ui_read_choice("Действие: ", 0, 1, &action);
+                int ar = ui_read_choice("Действие: ", 0, 2, &action);
 
                 if (ar == 0) {
-                    continue;
+                    return;
                 }
 
                 if (ar < 0) {
@@ -421,20 +471,45 @@ void shop_menu(game_state *game, quest_list *quests) {
                     continue;
                 }
 
-                int sell = item->price / 2;
+                int quantity = 1;
+
+                if (action == 2) {
+                    int qr = ui_read_choice(
+                        "Сколько продать? ",
+                        1,
+                        item->count,
+                        &quantity
+                    );
+
+                    if (qr == 0) {
+                        return;
+                    }
+
+                    if (qr < 0) {
+                        if (!ui_wait_enter()) {
+                            return;
+                        }
+                        continue;
+                    }
+                }
+
                 char name_copy[256];
                 snprintf(name_copy, sizeof(name_copy), "%s", item->name);
 
-                if (!game_remove_item(game, name_copy, 1)) {
-                    printf("Не удалось продать.\n");
-                } else {
-                    game_add_gold(game, sell);
-                    printf("Продано «%s» за %d. Золото: %d\n",
-                           name_copy, sell, game->gold);
-                }
+                int unit_price = item->price / 2;
+                int total_price = unit_price * quantity;
 
-                if (!ui_wait_enter()) {
-                    return;
+                if (!game_remove_item(game, name_copy, quantity)) {
+                    printf("Не удалось продать предметы.\n");
+                } else {
+                    game_add_gold(game, total_price);
+                    printf("Продано «%s» x%d за %d зол. Золото: %d\n",
+                        name_copy, quantity, total_price, game->gold);
+                    
+                    if (!ui_wait_enter()) {
+                        return;
+                    }
+                    continue;
                 }
             }
         }

@@ -67,7 +67,7 @@ static void advance_matching_quests(game_actions *actions, quest_action_flags ac
             continue;
         }
 
-        printf("Прогресс квеста «%s»: %d/%d\n",  quest->name, quest->progress, quest->target);
+        printf("\nПрогресс квеста «%s»: %d/%d\n",  quest->name, quest->progress, quest->target);
 
         if (quest->progress >= quest->target) {
             if (!game_complete_reward(actions, quest->name)) {
@@ -345,12 +345,13 @@ int game_search(game_actions *actions, const char *item_name, int target) {
     return 1;
 }
 
-int game_guess(game_actions *actions, int answer) {
+int game_guess(game_actions *actions) {
     if (actions == NULL || actions->game == NULL ||
-        actions->quests == NULL || actions->read_choice == NULL ||
-        answer < 1 || answer > 10) {
+        actions->quests == NULL || actions->read_choice == NULL) {
         return 0;
     }
+
+    int answer = rand() % 10 + 1;
 
     for (;;) {
         int guess = 0;
@@ -373,23 +374,22 @@ int game_guess(game_actions *actions, int answer) {
         if (guess != answer) {
             printf("Неверно!\n");
 
-            {
-                int luck = actions->game->luck > 0 ? actions->game->luck : 0;
-                int hint_chance = luck * 10;
+            int luck = actions->game->luck > 0
+                ? actions->game->luck : 0;
+            int hint_chance = luck * 10;
 
-                if (hint_chance > 90) {
-                    hint_chance = 90;
-                }
+            if (hint_chance > 90) {
+                hint_chance = 90;
+            }
 
-                if (rand() % 100 < hint_chance) {
-                    if (guess < answer) {
-                        printf("Подсказка удачи: загаданное число больше.\n");
-                    } else {
-                        printf("Подсказка удачи: загаданное число меньше.\n");
-                    }
+            if (rand() % 100 < hint_chance) {
+                if (guess < answer) {
+                    printf("*****Подсказка удачи: загаданное число больше.*****\n");
                 } else {
-                    printf("Попробуйте ещё раз.\n");
+                    printf("*****Подсказка удачи: загаданное число меньше.*****\n");
                 }
+            } else {
+                printf("Попробуйте ещё раз.\n");
             }
 
             continue;
@@ -400,7 +400,11 @@ int game_guess(game_actions *actions, int answer) {
         char answer_target[32];
         snprintf(answer_target, sizeof(answer_target), "%d", answer);
 
-        advance_matching_quests(actions, QUEST_ACTION_GUESS, answer_target);
+        advance_matching_quests(
+            actions,
+            QUEST_ACTION_GUESS,
+            answer_target
+        );
 
         return 1;
     }

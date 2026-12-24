@@ -4,7 +4,7 @@
 #include "game.h"
 #include "quest_state.h"
 
-void inventory_menu(game_state *game);
+void inventory_menu(game_state *game, quest_list *quests);
 void shop_menu(game_state *game, quest_list *quests);
 
 #endif

@@ -69,7 +69,7 @@ void main_menu(game_state *game, quest_list *quests, game_actions *actions) {
                 break;
 
             case 4:
-                inventory_menu(game);
+                inventory_menu(game, quests);
                 break;
 
             case 5:

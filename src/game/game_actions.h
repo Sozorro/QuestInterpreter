@@ -36,7 +36,7 @@ void game_actions_init(
 
 int game_fight(game_actions *actions, const char *enemy_name);
 int game_search(game_actions *actions, const char *item_name, int target);
-int game_guess(game_actions *actions, int answer);
+int game_guess(game_actions *actions);
 int game_complete(game_actions *actions, const char *quest_name, int experience);
 int game_complete_reward(game_actions *actions, const char *quest_name);
 void game_actions_print(FILE *output, const game_actions *actions);

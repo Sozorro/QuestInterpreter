@@ -222,9 +222,19 @@ static int parse_need_section(quest_progress *quest, const ast_section *section)
     return 1;
 }
 
-static int finish_do_requirement(quest_progress *quest, quest_action_flags action, const char *target, int count) {
-    if (action == QUEST_ACTION_NONE) return 1;
-    if (target == NULL) return 0;
+static int finish_do_requirement(quest_progress *quest, quest_action_flags action, const char *target,int count) {
+    if (action == QUEST_ACTION_NONE) {
+        return 1;
+    }
+
+    if (action == QUEST_ACTION_GUESS && target == NULL) {
+        target = "*";
+    }
+
+    if (target == NULL) {
+        return 0;
+    }
+
     return quest_add_action_requirement(quest, action, target, count);
 }
 
